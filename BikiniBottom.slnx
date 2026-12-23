@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="BikiniBottom.vcxproj" Id="6765812f-6738-448e-83bd-e1f1e70b8a58" />
+</Solution>
