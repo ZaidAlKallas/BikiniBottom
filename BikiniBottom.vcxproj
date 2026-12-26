@@ -22,17 +22,26 @@
     <ClCompile Include="GLTexture.cpp" />
     <ClCompile Include="math3d.cpp" />
     <ClCompile Include="Model_3DS.cpp" />
+    <ClCompile Include="Rocket.cpp" />
+    <ClCompile Include="RocketPlatform.cpp" />
+    <ClCompile Include="Seaport.cpp" />
     <ClCompile Include="sample.cpp" />
+    <ClCompile Include="WaterPark.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GLTexture.h" />
     <ClInclude Include="math3d.h" />
     <ClInclude Include="Model_3DS.h" />
+    <ClInclude Include="Rocket.h" />
+    <ClInclude Include="RocketPlatform.h" />
+    <ClInclude Include="Seaport.h" />
     <ClInclude Include="Player.h" />
     <ClInclude Include="resourceManager.h" />
     <ClInclude Include="sound.h" />
     <ClInclude Include="utilities.h" />
     <ClInclude Include="window.h" />
+    <ClInclude Include="WaterPark.h" />
+    <ClInclude Include="WorldLayout.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>
