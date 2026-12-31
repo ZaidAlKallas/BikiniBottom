@@ -34,16 +34,12 @@ class Player {
 
         if (mouseCaptured)
         {
-            // Hide cursor
-            //while (ShowCursor(FALSE) >= 0) {}
             ShowCursor(FALSE);
             // Reposition cursor at center
             UpdateCenter();
         }
         else
         {
-            // Show cursor
-            //while (ShowCursor(TRUE) < 0) {}
             ShowCursor(TRUE);
             // Release cursor
             ClipCursor(nullptr);
@@ -93,8 +89,8 @@ public:
             POINT mouse;
             GetCursorPos(&mouse);
 
-            float dx = (float)(mouse.x - screenCenter.x);
-            float dy = (float)(mouse.y - screenCenter.y);
+            auto dx = (float)(mouse.x - screenCenter.x);
+            auto dy = (float)(mouse.y - screenCenter.y);
 
             float sensitivity = cameraSensitivity;
 

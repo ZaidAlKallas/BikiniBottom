@@ -26,6 +26,7 @@
     <ClCompile Include="RocketPlatform.cpp" />
     <ClCompile Include="Seaport.cpp" />
     <ClCompile Include="sample.cpp" />
+    <ClCompile Include="UnderwaterEffects.cpp" />
     <ClCompile Include="WaterPark.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -38,6 +39,7 @@
     <ClInclude Include="Player.h" />
     <ClInclude Include="resourceManager.h" />
     <ClInclude Include="sound.h" />
+    <ClInclude Include="UnderwaterEffects.h" />
     <ClInclude Include="utilities.h" />
     <ClInclude Include="window.h" />
     <ClInclude Include="WaterPark.h" />

@@ -39,6 +39,9 @@
     <ClCompile Include="WaterPark.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="UnderwaterEffects.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GLTexture.h">
@@ -78,6 +81,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="WorldLayout.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="UnderwaterEffects.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

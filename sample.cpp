@@ -7,13 +7,17 @@
 #include "WaterPark.h"
 #include "Seaport.h"
 #include "WorldLayout.h"
+#include "UnderwaterEffects.h"
 
 Player player;
 Rocket rocket;
 RocketPlatform rocketPlatform;
 WaterPark waterPark;
 Seaport seaport;
+UnderwaterEffects underwaterEffects;
 bool playerInitialized = false;
+bool underwaterEffectsInitialized = false;
+ULONGLONG previousFrameMilliseconds = 0;
 float crateX = 0.0f;
 float crateZ = -1.0f;
 
@@ -126,8 +130,30 @@ void DrawGLScene()
         rocket.Launch();
     MoveCrate();
 	player.Walk();  // move the camera and set the view matrix
-    const float timeSeconds = static_cast<float>(GetTickCount64()) / 1000.0f;
+    const ULONGLONG frameMilliseconds = GetTickCount64();
+    const float timeSeconds = static_cast<float>(frameMilliseconds) / 1000.0f;
+    float deltaTime = previousFrameMilliseconds == 0
+        ? 1.0f / 60.0f
+        : static_cast<float>(frameMilliseconds - previousFrameMilliseconds) / 1000.0f;
+    if (deltaTime > 0.1f)
+        deltaTime = 0.1f;
+    previousFrameMilliseconds = frameMilliseconds;
+
+    if (!underwaterEffectsInitialized)
+    {
+        underwaterEffectsInitialized = true;
+        if (!underwaterEffects.initialize())
+        {
+            MessageBoxA(hWnd, underwaterEffects.lastError().c_str(),
+                "Underwater effects initialization", MB_OK | MB_ICONERROR);
+        }
+    }
+
     DrawScene(timeSeconds);
+    const UnderwaterEffects::Camera camera{
+        player.getCamX(), player.getCamY(), player.getCamZ()
+    };
+    underwaterEffects.render(camera, deltaTime, frameMilliseconds);
     DrawCrosshair(keys['F']);
 }
 
