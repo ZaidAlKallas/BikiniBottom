@@ -3,15 +3,16 @@
 #include "sound.h"
 #include <iostream>
 #include "math3d.h"
+#include "Collision.h"
 #include <cmath>
 #include <string>
 
 using enum Color;
 
 class Player {
-    float camX = 0.0f;
+    float camX = -38.0f;
     float camY = 0.0f;
-    float camZ = 6.0f;
+    float camZ = -2.4f;
 
     float dir = 0.0f;
     float pitch = 0.0f;
@@ -137,6 +138,8 @@ public:
             camX += cos(dir) * speed;
             camZ += sin(dir) * speed;
         }
+
+        Collision::ResolvePlayer(camX, camZ);
 
         float eyeY = camY + 0.08f * sin(step);
 

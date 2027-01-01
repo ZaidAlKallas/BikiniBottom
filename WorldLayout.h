@@ -36,6 +36,48 @@ namespace WorldLayout
     inline constexpr float SeaportLeft = WaterParkRight + SectionGap;
     inline constexpr float SeaportRight = SeaportLeft + RightSectionWidth;
     inline constexpr float SeaportCenterX = (SeaportLeft + SeaportRight) * 0.5f;
+
+    inline constexpr float PlayableFrontZ = 7.2f;
+    inline constexpr float PlayerRadius = 0.38f;
+}
+
+// Bikini Bottom town on the left half: Conch Street, plaza, and restaurants.
+namespace TownLayout
+{
+    inline constexpr float StreetZ = -3.15f;
+    inline constexpr float StreetHalfWidth = 1.35f;
+
+    inline constexpr float PineappleX = -38.0f;
+    inline constexpr float PineappleZ = -10.6f;
+    inline constexpr float PineappleRadiusXZ = 3.15f;
+    inline constexpr float PineappleRadiusY = 3.55f;
+    inline constexpr float PineappleOuterR = 2.28f;
+    inline constexpr float PineappleInnerR = 1.98f;
+    inline constexpr float PineappleDoorHalf = 0.78f;
+
+    inline constexpr float RockX = -26.2f;
+    inline constexpr float RockZ = -10.7f;
+    inline constexpr float RockRadius = 2.20f;
+
+    inline constexpr float SquidX = -50.2f;
+    inline constexpr float SquidZ = -10.6f;
+    inline constexpr float SquidRadius = 1.95f;
+
+    inline constexpr float KrabX = -12.4f;
+    inline constexpr float KrabZ = -12.4f;
+    inline constexpr float KrabHalfW = 4.90f;
+    inline constexpr float KrabHalfD = 3.75f;
+    inline constexpr float KrabDoorHalf = 0.92f;
+
+    inline constexpr float PlazaX = -12.4f;
+    inline constexpr float PlazaZ = -5.4f;
+
+    inline constexpr float ChumX = -22.6f;
+    inline constexpr float ChumZ = -6.1f;
+    inline constexpr float ChumRadius = 1.85f;
+
+    inline constexpr float SpawnX = -38.0f;
+    inline constexpr float SpawnZ = -2.4f;
 }
 
 // Original object coordinates, kept so each zone can be moved into its new section.
