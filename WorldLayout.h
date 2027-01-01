@@ -57,11 +57,18 @@ namespace TownLayout
 
     inline constexpr float RockX = -26.2f;
     inline constexpr float RockZ = -10.7f;
-    inline constexpr float RockRadius = 2.20f;
+    inline constexpr float RockRadius = 2.45f;
+    inline constexpr float RockOuterR = 2.22f;
+    inline constexpr float RockInnerR = 1.78f;
+    inline constexpr float RockDoorHalf = 0.88f;
 
     inline constexpr float SquidX = -50.2f;
     inline constexpr float SquidZ = -10.6f;
-    inline constexpr float SquidRadius = 1.95f;
+    inline constexpr float SquidRadius = 2.35f;
+    inline constexpr float SquidOuterR = 1.74f;
+    inline constexpr float SquidInnerR = 1.46f;
+    inline constexpr float SquidDoorHalf = 0.52f;
+    inline constexpr float SquidUpperCamY = 1.39f;
 
     inline constexpr float KrabX = -12.4f;
     inline constexpr float KrabZ = -12.4f;

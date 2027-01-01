@@ -29,6 +29,7 @@
     <ClCompile Include="UnderwaterEffects.cpp" />
     <ClCompile Include="WaterPark.cpp" />
     <ClCompile Include="Collision.cpp" />
+    <ClCompile Include="Doors.cpp" />
     <ClCompile Include="Neighborhood.cpp" />
     <ClCompile Include="KrustyKrab.cpp" />
   </ItemGroup>
@@ -49,6 +50,7 @@
     <ClInclude Include="WorldLayout.h" />
     <ClInclude Include="SceneDraw.h" />
     <ClInclude Include="Collision.h" />
+    <ClInclude Include="Doors.h" />
     <ClInclude Include="Neighborhood.h" />
     <ClInclude Include="KrustyKrab.h" />
   </ItemGroup>

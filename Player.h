@@ -23,6 +23,8 @@ class Player {
 
     bool initialized = false;
     bool previousCaptureState = false;
+    bool overviewMode = true;
+    bool previousOverviewKey = false;
 
     POINT center;
 
@@ -79,6 +81,38 @@ public:
     {
         if (!initialized)
             InitMouse();
+
+        const bool overviewKeyPressed = keys['H'];
+        if (overviewKeyPressed && !previousOverviewKey)
+        {
+            overviewMode = !overviewMode;
+            if (!overviewMode)
+            {
+                camX = -38.0f;
+                camY = 0.0f;
+                camZ = -2.4f;
+                dir = 0.0f;
+                pitch = 0.0f;
+            }
+        }
+        previousOverviewKey = overviewKeyPressed;
+
+        if (overviewMode)
+        {
+            UpdateMouseMode();
+            if (mouseCaptured)
+                mouseCaptured = false;
+
+            glMatrixMode(GL_PROJECTION);
+            glLoadIdentity();
+            glOrtho(-75.0, 75.0, -38.0, 38.0, 0.1, 150.0);
+            glMatrixMode(GL_MODELVIEW);
+            glLoadIdentity();
+            gluLookAt(-5.0f, 55.0f, 35.0f,
+                -5.0f, -1.0f, -5.0f,
+                0.0f, 1.0f, 0.0f);
+            return;
+        }
 
         UpdateMouseMode();
 
@@ -140,6 +174,10 @@ public:
         }
 
         Collision::ResolvePlayer(camX, camZ);
+        const float targetY = Collision::GroundHeight(camX, camZ, camY);
+        camY += (targetY - camY) * 0.42f;
+        if (fabsf(targetY - camY) < 0.01f)
+            camY = targetY;
 
         float eyeY = camY + 0.08f * sin(step);
 
@@ -147,6 +185,14 @@ public:
         float lookY = sin(pitch);
         float lookZ = -cos(dir) * cos(pitch);
 
+        RECT rect;
+        GetClientRect(hWnd, &rect);
+        int width = rect.right - rect.left;
+        int height = rect.bottom - rect.top;
+        if (height == 0) height = 1;
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        gluPerspective(45.0, (double)width / height, 0.1, 250.0);
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
 

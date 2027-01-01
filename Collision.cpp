@@ -1,5 +1,6 @@
 #include "Collision.h"
 #include "WorldLayout.h"
+#include "Doors.h"
 #include <cmath>
 
 namespace
@@ -89,11 +90,34 @@ namespace
         z = cz + dz * scale;
     }
 
+    bool InDoorStrip(float x, float z, float cx, float cz, float halfWidth,
+        float zMin, float zMax)
+    {
+        return fabsf(x - cx) <= halfWidth && z >= zMin && z <= zMax;
+    }
+
     bool InPineappleDoor(float x, float z)
     {
-        return fabsf(x - TownLayout::PineappleX) <= TownLayout::PineappleDoorHalf &&
-            z >= TownLayout::PineappleZ - 0.15f &&
-            z <= TownLayout::PineappleZ + TownLayout::PineappleOuterR + 0.85f;
+        return InDoorStrip(x, z, TownLayout::PineappleX, TownLayout::PineappleZ,
+            TownLayout::PineappleDoorHalf,
+            TownLayout::PineappleZ - 0.15f,
+            TownLayout::PineappleZ + TownLayout::PineappleOuterR + 0.85f);
+    }
+
+    bool InRockDoor(float x, float z)
+    {
+        return InDoorStrip(x, z, TownLayout::RockX, TownLayout::RockZ,
+            TownLayout::RockDoorHalf,
+            TownLayout::RockZ - 0.10f,
+            TownLayout::RockZ + TownLayout::RockOuterR + 0.90f);
+    }
+
+    bool InSquidDoor(float x, float z)
+    {
+        return InDoorStrip(x, z, TownLayout::SquidX, TownLayout::SquidZ,
+            TownLayout::SquidDoorHalf,
+            TownLayout::SquidZ - 0.10f,
+            TownLayout::SquidZ + TownLayout::SquidOuterR + 0.90f);
     }
 
     bool InKrabDoor(float x, float z)
@@ -104,20 +128,50 @@ namespace
             z <= front + 0.95f;
     }
 
-    void ResolvePineapple(float& x, float& z, float playerRadius)
+    void ResolveRoundHouse(float& x, float& z, float playerRadius,
+        float cx, float cz, float innerR, float outerR, bool doorOpen, bool inDoor)
     {
-        const float dx = x - TownLayout::PineappleX;
-        const float dz = z - TownLayout::PineappleZ;
+        const float dx = x - cx;
+        const float dz = z - cz;
         const float dist = sqrtf(dx * dx + dz * dz);
-        if (InPineappleDoor(x, z))
+
+        if (!doorOpen)
+        {
+            PushOutOfCircle(x, z, cx, cz, outerR, playerRadius);
+            return;
+        }
+
+        if (inDoor)
             return;
 
-        if (dist < TownLayout::PineappleInnerR)
-            KeepInsideCircle(x, z, TownLayout::PineappleX, TownLayout::PineappleZ,
-                TownLayout::PineappleInnerR, playerRadius);
+        if (dist < innerR)
+            KeepInsideCircle(x, z, cx, cz, innerR, playerRadius);
         else
-            PushOutOfCircle(x, z, TownLayout::PineappleX, TownLayout::PineappleZ,
-                TownLayout::PineappleOuterR, playerRadius);
+            PushOutOfCircle(x, z, cx, cz, outerR, playerRadius);
+    }
+
+    void ResolvePineapple(float& x, float& z, float playerRadius)
+    {
+        ResolveRoundHouse(x, z, playerRadius,
+            TownLayout::PineappleX, TownLayout::PineappleZ,
+            TownLayout::PineappleInnerR, TownLayout::PineappleOuterR,
+            Doors::PineapplePassable(), InPineappleDoor(x, z));
+    }
+
+    void ResolveRock(float& x, float& z, float playerRadius)
+    {
+        ResolveRoundHouse(x, z, playerRadius,
+            TownLayout::RockX, TownLayout::RockZ,
+            TownLayout::RockInnerR, TownLayout::RockOuterR,
+            Doors::RockPassable(), InRockDoor(x, z));
+    }
+
+    void ResolveSquid(float& x, float& z, float playerRadius)
+    {
+        ResolveRoundHouse(x, z, playerRadius,
+            TownLayout::SquidX, TownLayout::SquidZ,
+            TownLayout::SquidInnerR, TownLayout::SquidOuterR,
+            Doors::SquidPassable(), InSquidDoor(x, z));
     }
 
     void ResolveKrabWalls(float& x, float& z, float playerRadius)
@@ -127,7 +181,7 @@ namespace
         const float back = TownLayout::KrabZ - TownLayout::KrabHalfD;
         const float front = TownLayout::KrabZ + TownLayout::KrabHalfD;
         const float wall = 0.22f;
-        const bool inDoor = InKrabDoor(x, z);
+        const bool inDoor = Doors::KrabPassable() && InKrabDoor(x, z);
 
         const Box walls[] = {
             { left, left + wall, back, front },
@@ -143,43 +197,72 @@ namespace
                 continue;
             PushOutOfBox(x, z, wallBox, playerRadius);
         }
+
+        if (!Doors::KrabPassable())
+        {
+            const Box closedDoor = {
+                TownLayout::KrabX - TownLayout::KrabDoorHalf,
+                TownLayout::KrabX + TownLayout::KrabDoorHalf,
+                front - wall, front
+            };
+            PushOutOfBox(x, z, closedDoor, playerRadius);
+        }
     }
 
     void ResolveFurniture(float& x, float& z, float playerRadius)
     {
         const Box furniture[] = {
-            // Pineapple living room
-            { TownLayout::PineappleX - 1.55f, TownLayout::PineappleX - 0.55f,
+            // Pineapple living room, kept against the walls so the doorway stays clear.
+            { TownLayout::PineappleX - 1.72f, TownLayout::PineappleX - 0.92f,
               TownLayout::PineappleZ - 0.55f, TownLayout::PineappleZ + 0.55f },
-            { TownLayout::PineappleX + 0.85f, TownLayout::PineappleX + 1.45f,
-              TownLayout::PineappleZ - 0.42f, TownLayout::PineappleZ + 0.42f },
-            { TownLayout::PineappleX - 0.42f, TownLayout::PineappleX + 0.42f,
-              TownLayout::PineappleZ - 0.42f, TownLayout::PineappleZ + 0.42f },
+            { TownLayout::PineappleX + 1.05f, TownLayout::PineappleX + 1.62f,
+              TownLayout::PineappleZ - 0.38f, TownLayout::PineappleZ + 0.38f },
+            { TownLayout::PineappleX - 1.15f, TownLayout::PineappleX - 0.45f,
+              TownLayout::PineappleZ - 0.85f, TownLayout::PineappleZ - 0.25f },
             // Pineapple kitchen
             { TownLayout::PineappleX - 1.45f, TownLayout::PineappleX + 1.45f,
               TownLayout::PineappleZ - 1.78f, TownLayout::PineappleZ - 1.28f },
             { TownLayout::PineappleX + 0.85f, TownLayout::PineappleX + 1.45f,
               TownLayout::PineappleZ - 1.28f, TownLayout::PineappleZ - 0.72f },
-            // Krusty Krab cashier and kitchen
-            { TownLayout::KrabX - 1.40f, TownLayout::KrabX + 1.40f,
-              TownLayout::KrabZ + 1.35f, TownLayout::KrabZ + 2.05f },
-            { TownLayout::KrabX - 3.9f, TownLayout::KrabX + 3.9f,
-              TownLayout::KrabZ - 3.35f, TownLayout::KrabZ - 2.35f },
-            { TownLayout::KrabX - 1.15f, TownLayout::KrabX + 1.15f,
-              TownLayout::KrabZ - 2.35f, TownLayout::KrabZ - 1.55f },
-            // Dining tables
-            { TownLayout::KrabX - 3.70f, TownLayout::KrabX - 2.40f,
-              TownLayout::KrabZ - 0.75f, TownLayout::KrabZ + 0.75f },
-            { TownLayout::KrabX + 2.40f, TownLayout::KrabX + 3.70f,
-              TownLayout::KrabZ - 0.75f, TownLayout::KrabZ + 0.75f },
-            { TownLayout::KrabX - 3.70f, TownLayout::KrabX - 2.40f,
-              TownLayout::KrabZ - 2.10f, TownLayout::KrabZ - 0.60f },
-            { TownLayout::KrabX + 2.40f, TownLayout::KrabX + 3.70f,
-              TownLayout::KrabZ - 2.10f, TownLayout::KrabZ - 0.60f }
+            // Rock house bed
+            { TownLayout::RockX - 0.85f, TownLayout::RockX + 0.15f,
+              TownLayout::RockZ - 1.15f, TownLayout::RockZ - 0.35f },
+            // Krusty Krab kitchen and cashier
+            { TownLayout::KrabX - 4.20f, TownLayout::KrabX - 1.30f,
+              TownLayout::KrabZ - 3.40f, TownLayout::KrabZ - 2.35f },
+            { TownLayout::KrabX + 2.60f, TownLayout::KrabX + 4.20f,
+              TownLayout::KrabZ + 1.70f, TownLayout::KrabZ + 2.70f },
+            // Dining tables and barrel seats
+            { TownLayout::KrabX - 3.80f, TownLayout::KrabX - 2.00f,
+              TownLayout::KrabZ + 0.40f, TownLayout::KrabZ + 2.20f },
+            { TownLayout::KrabX + 2.00f, TownLayout::KrabX + 3.80f,
+              TownLayout::KrabZ + 0.40f, TownLayout::KrabZ + 2.20f },
+            { TownLayout::KrabX - 3.80f, TownLayout::KrabX - 2.00f,
+              TownLayout::KrabZ - 2.10f, TownLayout::KrabZ - 0.30f },
+            { TownLayout::KrabX + 2.00f, TownLayout::KrabX + 3.80f,
+              TownLayout::KrabZ - 2.10f, TownLayout::KrabZ - 0.30f },
+            { TownLayout::KrabX - 2.50f, TownLayout::KrabX - 2.10f,
+              TownLayout::KrabZ + 0.00f, TownLayout::KrabZ + 0.40f },
+            { TownLayout::KrabX + 2.10f, TownLayout::KrabX + 2.50f,
+              TownLayout::KrabZ + 0.00f, TownLayout::KrabZ + 0.40f }
         };
 
         for (const Box& box : furniture)
             PushOutOfBox(x, z, box, playerRadius);
+    }
+
+    float SquidStairHeight(float localX, float localZ)
+    {
+        const float twoPi = 6.2831853f;
+        float angle = atan2f(localX, localZ);
+        float fromStart = angle - 0.95f;
+        if (fromStart < 0.0f)
+            fromStart += twoPi;
+        const float span = twoPi - 1.90f;
+        float t = fromStart / span;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        return t * TownLayout::SquidUpperCamY;
     }
 }
 
@@ -192,15 +275,37 @@ void Collision::ResolvePlayer(float& x, float& z)
     for (int i = 0; i < 4; ++i)
     {
         ResolvePineapple(x, z, radius);
-        PushOutOfCircle(x, z, TownLayout::RockX, TownLayout::RockZ,
-            TownLayout::RockRadius, radius);
-        PushOutOfCircle(x, z, TownLayout::SquidX, TownLayout::SquidZ,
-            TownLayout::SquidRadius, radius);
-        PushOutOfCircle(x, z, TownLayout::ChumX, TownLayout::ChumZ,
-            TownLayout::ChumRadius, radius);
+        ResolveRock(x, z, radius);
+        ResolveSquid(x, z, radius);
+        PushOutOfCircle(x, z, -44.0f, TownLayout::StreetZ + 1.7f, 0.16f, radius);
+        PushOutOfCircle(x, z, -32.0f, TownLayout::StreetZ + 1.7f, 0.16f, radius);
+        PushOutOfCircle(x, z, -20.5f, TownLayout::StreetZ + 1.7f, 0.16f, radius);
+        PushOutOfCircle(x, z, TownLayout::KrabX - 6.3f, TownLayout::KrabZ + 4.6f,
+            0.22f, radius);
         ResolveKrabWalls(x, z, radius);
         ResolveFurniture(x, z, radius);
         x = Clamp(x, WorldLayout::WorldLeft + radius, WorldLayout::WorldRight - radius);
         z = Clamp(z, WorldLayout::BackZ + radius, WorldLayout::PlayableFrontZ - radius);
     }
+}
+
+float Collision::GroundHeight(float x, float z, float currentCamY)
+{
+    const float localX = x - TownLayout::SquidX;
+    const float localZ = z - TownLayout::SquidZ;
+    const float dist = sqrtf(localX * localX + localZ * localZ);
+    if (!Doors::SquidPassable() && dist > TownLayout::SquidInnerR)
+        return 0.0f;
+    if (dist > TownLayout::SquidInnerR + 0.05f)
+        return 0.0f;
+
+    const bool inDoorway = localZ > 0.88f && fabsf(localX) < 0.48f;
+    const bool onStairs = !inDoorway && dist >= 0.70f && dist <= 1.08f;
+    const bool onLanding = localZ > -0.12f && dist < 1.08f;
+
+    if (onStairs)
+        return SquidStairHeight(localX, localZ);
+    if (onLanding && currentCamY > 1.02f)
+        return TownLayout::SquidUpperCamY;
+    return 0.0f;
 }

@@ -10,6 +10,7 @@
 #include "UnderwaterEffects.h"
 #include "Neighborhood.h"
 #include "KrustyKrab.h"
+#include "Doors.h"
 #include <cmath>
 
 Player player;
@@ -133,12 +134,23 @@ static void DrawLocationHint()
     const float pineDz = z - TownLayout::PineappleZ;
     const float pineDist = sqrtf(pineDx * pineDx + pineDz * pineDz);
 
+    const float rockDx = x - TownLayout::RockX;
+    const float rockDz = z - TownLayout::RockZ;
+    const float rockDist = sqrtf(rockDx * rockDx + rockDz * rockDz);
+    const float squidDx = x - TownLayout::SquidX;
+    const float squidDz = z - TownLayout::SquidZ;
+    const float squidDist = sqrtf(squidDx * squidDx + squidDz * squidDz);
+
     if (pineDist < TownLayout::PineappleInnerR)
         DrawText2D(18.0f, 448.0f, "Inside the Pineapple House", 1.0f, 0.92f, 0.35f);
     else if (pineDist < 5.0f)
         DrawText2D(18.0f, 448.0f, "Pineapple House", 1.0f, 0.92f, 0.35f);
+    else if (rockDist < TownLayout::RockInnerR)
+        DrawText2D(18.0f, 448.0f, "Inside the Rock House", 0.95f, 0.70f, 0.72f);
     else if (fabsf(x - TownLayout::RockX) < 4.0f && fabsf(z - TownLayout::RockZ) < 4.0f)
         DrawText2D(18.0f, 448.0f, "Rock House", 0.95f, 0.70f, 0.72f);
+    else if (squidDist < TownLayout::SquidInnerR)
+        DrawText2D(18.0f, 448.0f, "Inside Squidward House", 0.55f, 0.85f, 0.90f);
     else if (fabsf(x - TownLayout::SquidX) < 4.0f && fabsf(z - TownLayout::SquidZ) < 4.0f)
         DrawText2D(18.0f, 448.0f, "Squidward House", 0.55f, 0.85f, 0.90f);
     else if (fabsf(x - TownLayout::KrabX) < TownLayout::KrabHalfW &&
@@ -148,6 +160,14 @@ static void DrawLocationHint()
         DrawText2D(18.0f, 448.0f, "Krusty Krab Plaza", 1.0f, 0.82f, 0.28f);
     else if (x < WorldLayout::MidX)
         DrawText2D(18.0f, 448.0f, "Conch Street", 0.95f, 0.90f, 0.70f);
+
+    if (Doors::NearInteractable(x, z))
+    {
+        if (Doors::NearestIsOpen(x, z))
+            DrawText2D(18.0f, 424.0f, "Press O to close", 0.95f, 0.95f, 0.85f);
+        else
+            DrawText2D(18.0f, 424.0f, "Press O to open", 0.95f, 0.95f, 0.85f);
+    }
 }
 
 static bool PlayerInsideBuilding()
@@ -158,6 +178,18 @@ static bool PlayerInsideBuilding()
     const float pineDz = z - TownLayout::PineappleZ;
     if (pineDx * pineDx + pineDz * pineDz <
         TownLayout::PineappleInnerR * TownLayout::PineappleInnerR)
+        return true;
+
+    const float rockDx = x - TownLayout::RockX;
+    const float rockDz = z - TownLayout::RockZ;
+    if (rockDx * rockDx + rockDz * rockDz <
+        TownLayout::RockInnerR * TownLayout::RockInnerR)
+        return true;
+
+    const float squidDx = x - TownLayout::SquidX;
+    const float squidDz = z - TownLayout::SquidZ;
+    if (squidDx * squidDx + squidDz * squidDz <
+        TownLayout::SquidInnerR * TownLayout::SquidInnerR)
         return true;
 
     return fabsf(x - TownLayout::KrabX) < TownLayout::KrabHalfW - 0.15f &&
@@ -175,7 +207,6 @@ void DrawGLScene()
     if (keys[VK_SPACE])
         rocket.Launch();
     MoveCrate();
-	player.Walk();  // move the camera and set the view matrix
     const ULONGLONG frameMilliseconds = GetTickCount64();
     const float timeSeconds = static_cast<float>(frameMilliseconds) / 1000.0f;
     float deltaTime = previousFrameMilliseconds == 0
@@ -184,6 +215,9 @@ void DrawGLScene()
     if (deltaTime > 0.1f)
         deltaTime = 0.1f;
     previousFrameMilliseconds = frameMilliseconds;
+    Doors::HandleInput(player.getCamX(), player.getCamZ());
+    Doors::Update(deltaTime);
+	player.Walk();  // move the camera and set the view matrix
 
     if (!underwaterEffectsInitialized)
     {
