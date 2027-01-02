@@ -1,10 +1,11 @@
 #pragma once
 #include "window.h"
+#include "WorldLayout.h"
 
 
 enum class Color
 {
-	RED, GREEN, BLUE, DARKBLUE, YELLOW, CYAN, MAGENTA, WHITE, BLACK, GRAY, ORANGE, PINK, BROWN, PURPLE, LIME, TEAL, NAVY, MAROON, OLIVE, SILVER, GOLD, HUMAN_SKIN
+    RED, GREEN, BLUE, DARKBLUE, YELLOW, CYAN, MAGENTA, WHITE, BLACK, GRAY, ORANGE, PINK, BROWN, PURPLE, LIME, TEAL, NAVY, MAROON, OLIVE, SILVER, GOLD, HUMAN_SKIN, SAND, DARK_GRAY
 };
 
 static void setColor(Color color, float alpha = 1.0f)
@@ -33,18 +34,21 @@ static void setColor(Color color, float alpha = 1.0f)
 	case OLIVE:      glColor4f(0.5f, 0.5f, 0.0f,	alpha);    break;
 	case SILVER:     glColor4f(0.75f, 0.75f, 0.75f, alpha);    break;
 	case GOLD:       glColor4f(1.0f, 0.84f, 0.0f,   alpha);    break;
+	case SAND:       glColor4f(0.90f, 0.78f, 0.48f, alpha);    break;
+	case DARK_GRAY:  glColor4f(0.24f, 0.26f, 0.28f, alpha);    break;
 	case HUMAN_SKIN: glColor4f(1.0f, 0.8f, 0.6f,    alpha);    break;
 	default:		 glColor4f(1.0f, 1.0f, 1.0f,    alpha);    break;
 	}
 }
 
-static void DrawSquare()
+static void DrawFloorQuad(float x0, float x1, float z0, float z1, Color color)
 {
+	setColor(color);
 	glBegin(GL_QUADS);
-	glVertex3f(-0.5f, -0.5f, 0.0f);
-	glVertex3f(0.5f, -0.5f, 0.0f);
-	glVertex3f(0.5f, 0.5f, 0.0f);
-	glVertex3f(-0.5f, 0.5f, 0.0f);
+	glVertex3f(x0, WorldLayout::VisibleFloorY, z0);
+	glVertex3f(x1, WorldLayout::VisibleFloorY, z0);
+	glVertex3f(x1, WorldLayout::VisibleFloorY, z1);
+	glVertex3f(x0, WorldLayout::VisibleFloorY, z1);
 	glEnd();
 }
 

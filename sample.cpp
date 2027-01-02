@@ -22,52 +22,11 @@ Neighborhood neighborhood;
 KrustyKrab krustyKrab;
 UnderwaterEffects underwaterEffects;
 bool playerInitialized = false;
+bool canIntract = false;
 bool underwaterEffectsInitialized = false;
 ULONGLONG previousFrameMilliseconds = 0;
 float crateX = 0.0f;
 float crateZ = -1.0f;
-
-static void MoveCrate()
-{
-    const float movement = 0.08f;
-    float nextX = crateX;
-    float nextZ = crateZ;
-
-    if (keys['J']) nextX -= movement;
-    if (keys['L']) nextX += movement;
-    if (keys['I']) nextZ -= movement;
-    if (keys['K']) nextZ += movement;
-
-    const bool outsideWorld =
-        nextX < WorldLayout::WorldLeft + 0.5f ||
-        nextX > WorldLayout::WorldRight - 0.5f ||
-        nextZ < WorldLayout::BackZ + 0.5f ||
-        nextZ > WorldLayout::FrontZ - 0.5f;
-    const float platformHalf = 2.5f * WorldLayout::ObjectScale;
-    const bool overlapsPlatform =
-        nextX + 0.5f > RocketSite::CenterX - platformHalf &&
-        nextX - 0.5f < RocketSite::CenterX + platformHalf &&
-        nextZ + 0.5f > RocketSite::CenterZ - platformHalf &&
-        nextZ - 0.5f < RocketSite::CenterZ + platformHalf;
-
-    if (!outsideWorld && !overlapsPlatform)
-    {
-        crateX = nextX;
-        crateZ = nextZ;
-    }
-}
-
-static void DrawFloorQuad(float x0, float x1, float z0, float z1,
-    float red, float green, float blue)
-{
-    glColor3f(red, green, blue);
-    glBegin(GL_QUADS);
-    glVertex3f(x0, WorldLayout::VisibleFloorY, z0);
-    glVertex3f(x1, WorldLayout::VisibleFloorY, z0);
-    glVertex3f(x1, WorldLayout::VisibleFloorY, z1);
-    glVertex3f(x0, WorldLayout::VisibleFloorY, z1);
-    glEnd();
-}
 
 static void DrawWorldFloor()
 {
@@ -76,16 +35,17 @@ static void DrawWorldFloor()
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_LIGHTING);
 
-    DrawFloorQuad(WorldLayout::WorldLeft, WorldLayout::MidX,
-        WorldLayout::BackZ, WorldLayout::PlayableFrontZ, 0.90f, 0.78f, 0.48f);
+    // Color: Sand, Location: Neighborhood and Krusty Krab Plaza
+    DrawFloorQuad(WorldLayout::WorldLeft, WorldLayout::WorldRight,
+        WorldLayout::BackZ, WorldLayout::PlayableFrontZ, Color::SAND);
+    
+    glEnable(GL_POLYGON_OFFSET_FILL); // Avoid z-fighting with the lines
+    glPolygonOffset(-1.0f, -1.0f);
+    // WaterPark 
     DrawFloorQuad(WorldLayout::MidX, WorldLayout::WorldRight,
-        WorldLayout::BackZ, WorldLayout::FrontZ, 0.24f, 0.26f, 0.28f);
-    DrawFloorQuad(WorldLayout::RocketRight, WorldLayout::WaterParkLeft,
-        WorldLayout::BackZ, WorldLayout::FrontZ, 0.18f, 0.20f, 0.22f);
-    DrawFloorQuad(WorldLayout::WaterParkRight, WorldLayout::SeaportLeft,
-        WorldLayout::BackZ, WorldLayout::FrontZ, 0.18f, 0.20f, 0.22f);
+        WorldLayout::BackZ, WorldLayout::FrontZ, Color::DARK_GRAY);
 
-    glColor3f(0.95f, 0.95f, 0.90f);
+    setColor(Color::WHITE);
     glLineWidth(3.0f);
     glBegin(GL_LINES);
     glVertex3f(WorldLayout::MidX, WorldLayout::VisibleFloorY + 0.02f, WorldLayout::BackZ);
@@ -97,26 +57,18 @@ static void DrawWorldFloor()
 }
 
 // the scene: a floor (lines at y = -1) and three small cubes
-void DrawScene(float timeSeconds)
+static void DrawScene(float timeSeconds)
 {
     glEnable(GL_TEXTURE_2D);
     glColor3f(1.0f, 1.0f, 1.0f);
 
     // 1) the sky moves with us, so we can never reach its walls
     glPushMatrix();
-        glTranslatef(player.getCamX(), 17.5f, player.getCamZ());
-        DrawSkybox(40.0f);
+    glTranslatef(player.getCamX(), 17.5f, player.getCamZ());
+    DrawSkybox(100.0f);
     glPopMatrix();
 
     DrawWorldFloor();
-
-    // 2) a wooden box on the grass
-	bindTexture(Texture::CRATE);
-    glPushMatrix();
-    glTranslatef(crateX, -0.5f, crateZ);
-    DrawBox();
-    //Draw_Cubic(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
 
     rocketPlatform.Draw(rocket.ElapsedSeconds());
     rocket.Draw();
@@ -161,39 +113,18 @@ static void DrawLocationHint()
     else if (x < WorldLayout::MidX)
         DrawText2D(18.0f, 448.0f, "Conch Street", 0.95f, 0.90f, 0.70f);
 
+    canIntract = false;
     if (Doors::NearInteractable(x, z))
     {
-        if (Doors::NearestIsOpen(x, z))
-            DrawText2D(18.0f, 424.0f, "Press O to close", 0.95f, 0.95f, 0.85f);
-        else
-            DrawText2D(18.0f, 424.0f, "Press O to open", 0.95f, 0.95f, 0.85f);
+        if (Doors::NearestIsOpen(x, z)) {
+            DrawText2D(18.0f, 424.0f, "Click to close", 0.95f, 0.95f, 0.85f);
+            canIntract = true;
+        }
+        else {
+            DrawText2D(18.0f, 424.0f, "Click to open", 0.95f, 0.95f, 0.85f);
+            canIntract = true;
+        }
     }
-}
-
-static bool PlayerInsideBuilding()
-{
-    const float x = player.getCamX();
-    const float z = player.getCamZ();
-    const float pineDx = x - TownLayout::PineappleX;
-    const float pineDz = z - TownLayout::PineappleZ;
-    if (pineDx * pineDx + pineDz * pineDz <
-        TownLayout::PineappleInnerR * TownLayout::PineappleInnerR)
-        return true;
-
-    const float rockDx = x - TownLayout::RockX;
-    const float rockDz = z - TownLayout::RockZ;
-    if (rockDx * rockDx + rockDz * rockDz <
-        TownLayout::RockInnerR * TownLayout::RockInnerR)
-        return true;
-
-    const float squidDx = x - TownLayout::SquidX;
-    const float squidDz = z - TownLayout::SquidZ;
-    if (squidDx * squidDx + squidDz * squidDz <
-        TownLayout::SquidInnerR * TownLayout::SquidInnerR)
-        return true;
-
-    return fabsf(x - TownLayout::KrabX) < TownLayout::KrabHalfW - 0.15f &&
-        fabsf(z - TownLayout::KrabZ) < TownLayout::KrabHalfD - 0.15f;
 }
 
 // Runs every frame. Write your drawing here.
@@ -206,7 +137,7 @@ void DrawGLScene()
     }
     if (keys[VK_SPACE])
         rocket.Launch();
-    MoveCrate();
+
     const ULONGLONG frameMilliseconds = GetTickCount64();
     const float timeSeconds = static_cast<float>(frameMilliseconds) / 1000.0f;
     float deltaTime = previousFrameMilliseconds == 0
@@ -217,7 +148,7 @@ void DrawGLScene()
     previousFrameMilliseconds = frameMilliseconds;
     Doors::HandleInput(player.getCamX(), player.getCamZ());
     Doors::Update(deltaTime);
-	player.Walk();  // move the camera and set the view matrix
+    player.Walk();  // move the camera and set the view matrix
 
     if (!underwaterEffectsInitialized)
     {
@@ -233,9 +164,10 @@ void DrawGLScene()
     const UnderwaterEffects::Camera camera{
         player.getCamX(), player.getCamY(), player.getCamZ()
     };
-    if (!PlayerInsideBuilding())
-        underwaterEffects.render(camera, deltaTime, frameMilliseconds);
+
+    underwaterEffects.render(camera, deltaTime, frameMilliseconds);
+
     DrawLocationHint();
-    DrawCrosshair(keys['F']);
+    DrawCrosshair(canIntract);
 }
 

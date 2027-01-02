@@ -2,7 +2,7 @@
 #include "WorldLayout.h"
 #include <cmath>
 
-extern bool keys[256];
+extern bool isClicked;
 
 namespace
 {
@@ -46,7 +46,7 @@ namespace
 
 void Doors::HandleInput(float playerX, float playerZ)
 {
-    const bool openKey = keys['O'];
+    const bool openKey = isClicked;
     if (openKey && !previousOpenKey)
     {
         const int index = NearestDoor(playerX, playerZ);

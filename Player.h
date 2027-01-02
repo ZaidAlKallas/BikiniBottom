@@ -18,8 +18,9 @@ class Player {
     float pitch = 0.0f;
     float step = 0.0f;
 
-	float movementSpeed = 0.1f;
-	float cameraSensitivity = 0.002f;
+    const float movementSpeed = 0.1f;
+    const float cameraSensitivity = 0.002f;
+    const float sprinting = 3.8f;
 
     bool initialized = false;
     bool previousCaptureState = false;
@@ -82,19 +83,10 @@ public:
         if (!initialized)
             InitMouse();
 
-        const bool overviewKeyPressed = keys['H'];
+        const bool overviewKeyPressed = keys['H'] || keys['Q'];
         if (overviewKeyPressed && !previousOverviewKey)
-        {
             overviewMode = !overviewMode;
-            if (!overviewMode)
-            {
-                camX = -38.0f;
-                camY = 0.0f;
-                camZ = -2.4f;
-                dir = 0.0f;
-                pitch = 0.0f;
-            }
-        }
+
         previousOverviewKey = overviewKeyPressed;
 
         if (overviewMode)
@@ -105,7 +97,7 @@ public:
 
             glMatrixMode(GL_PROJECTION);
             glLoadIdentity();
-            glOrtho(-75.0, 75.0, -38.0, 38.0, 0.1, 150.0);
+            glOrtho(-60.0, 67.0, -38.0, 38.0, 0.1, 150.0);
             glMatrixMode(GL_MODELVIEW);
             glLoadIdentity();
             gluLookAt(-5.0f, 55.0f, 35.0f,
@@ -141,10 +133,10 @@ public:
 
         // Movement
         float speed = movementSpeed;
-        
+
         if (keys[VK_SHIFT])
         {
-            speed *= 1.8f; // Sprinting
+            speed *= sprinting; // Sprinting
         }
 
         if (keys[VK_UP] || keys['W'])
