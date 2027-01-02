@@ -1,5 +1,6 @@
 #include "WaterPark.h"
 #include "WorldLayout.h"
+#include "SceneDraw.h"
 #include <windows.h>
 #include <GL/gl.h>
 #include <cmath>
@@ -205,11 +206,9 @@ namespace
 
     Point3 SlidePoint(float t)
     {
-        return {
-            14.0f + 5.0f * t,
-            3.6f - 3.85f * t + 0.2f * sinf(t * 2.0f * Pi),
-            0.0f - 5.2f * t + 1.15f * sinf(t * 2.0f * Pi)
-        };
+        Point3 point;
+        AccessLayout::SlidePointOld(t, point.x, point.y, point.z);
+        return point;
     }
 
     Point3 Normalize(Point3 value)
@@ -219,6 +218,168 @@ namespace
         if (length < 0.0001f)
             return { 0.0f, 1.0f, 0.0f };
         return { value.x / length, value.y / length, value.z / length };
+    }
+
+    void DrawCylinderZ(float radius, float z0, float z1, int slices,
+        float red, float green, float blue)
+    {
+        glColor3f(red, green, blue);
+        glBegin(GL_QUAD_STRIP);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            const float x = cosf(angle);
+            const float y = sinf(angle);
+            glNormal3f(x, y, 0.0f);
+            glVertex3f(x * radius, y * radius, z0);
+            glVertex3f(x * radius, y * radius, z1);
+        }
+        glEnd();
+
+        glBegin(GL_TRIANGLE_FAN);
+        glNormal3f(0.0f, 0.0f, 1.0f);
+        glVertex3f(0.0f, 0.0f, z1);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            glVertex3f(cosf(angle) * radius, sinf(angle) * radius, z1);
+        }
+        glEnd();
+
+        glBegin(GL_TRIANGLE_FAN);
+        glNormal3f(0.0f, 0.0f, -1.0f);
+        glVertex3f(0.0f, 0.0f, z0);
+        for (int i = slices; i >= 0; --i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            glVertex3f(cosf(angle) * radius, sinf(angle) * radius, z0);
+        }
+        glEnd();
+    }
+
+    void DrawWheelRim(float innerRadius, float outerRadius, float halfWidth, int slices,
+        float red, float green, float blue)
+    {
+        glColor3f(red, green, blue);
+        glBegin(GL_QUAD_STRIP);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            const float x = cosf(angle);
+            const float y = sinf(angle);
+            glNormal3f(x, y, 0.0f);
+            glVertex3f(x * outerRadius, y * outerRadius, -halfWidth);
+            glVertex3f(x * outerRadius, y * outerRadius, halfWidth);
+        }
+        glEnd();
+
+        glColor3f(red * 0.82f, green * 0.82f, blue * 0.82f);
+        glBegin(GL_QUAD_STRIP);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            const float x = cosf(angle);
+            const float y = sinf(angle);
+            glNormal3f(-x, -y, 0.0f);
+            glVertex3f(x * innerRadius, y * innerRadius, halfWidth);
+            glVertex3f(x * innerRadius, y * innerRadius, -halfWidth);
+        }
+        glEnd();
+
+        glBegin(GL_QUAD_STRIP);
+        glNormal3f(0.0f, 0.0f, 1.0f);
+        glColor3f(red, green, blue);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            const float x = cosf(angle);
+            const float y = sinf(angle);
+            glVertex3f(x * innerRadius, y * innerRadius, halfWidth);
+            glVertex3f(x * outerRadius, y * outerRadius, halfWidth);
+        }
+        glEnd();
+
+        glBegin(GL_QUAD_STRIP);
+        glNormal3f(0.0f, 0.0f, -1.0f);
+        glColor3f(red * 0.78f, green * 0.78f, blue * 0.78f);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            const float x = cosf(angle);
+            const float y = sinf(angle);
+            glVertex3f(x * outerRadius, y * outerRadius, -halfWidth);
+            glVertex3f(x * innerRadius, y * innerRadius, -halfWidth);
+        }
+        glEnd();
+    }
+
+    void DrawSlideStairs()
+    {
+        const float deckY = 3.34f;
+        const float deckTop = 3.48f;
+        DrawBlock(12.92f, -2.00f, -0.42f, 13.10f, deckY, -0.24f, 0.72f, 0.74f, 0.76f);
+        DrawBlock(12.92f, -2.00f, 0.42f, 13.10f, deckY, 0.60f, 0.72f, 0.74f, 0.76f);
+        DrawBlock(13.86f, -2.00f, -0.42f, 14.04f, deckY, -0.24f, 0.72f, 0.74f, 0.76f);
+        DrawBlock(13.86f, -2.00f, 0.42f, 14.04f, deckY, 0.60f, 0.72f, 0.74f, 0.76f);
+
+        DrawBlock(12.86f, deckY, -0.50f, 14.08f, deckTop, 0.68f, 0.86f, 0.62f, 0.22f);
+        DrawBlock(12.86f, deckTop, -0.50f, 12.98f, deckTop + 0.42f, 0.68f, 0.78f, 0.52f, 0.18f);
+        DrawBlock(12.86f, deckTop, 0.56f, 14.08f, deckTop + 0.42f, 0.68f, 0.78f, 0.52f, 0.18f);
+        DrawBlock(12.86f, deckTop, -0.50f, 12.98f, deckTop + 0.42f, -0.38f, 0.78f, 0.52f, 0.18f);
+        DrawBlock(13.86f, deckTop, -0.50f, 14.08f, deckTop + 0.42f, -0.38f, 0.78f, 0.52f, 0.18f);
+
+        constexpr int stepCount = AccessLayout::SlideStepCount;
+        const float bottomY = AccessLayout::PromenadeTop;
+        const float rise = (deckY - bottomY) / static_cast<float>(stepCount);
+        const float run = AccessLayout::SlideStepRun;
+        const float stairLeft = AccessLayout::SlideStairLeftOld;
+        const float stairRight = AccessLayout::SlideStairRightOld;
+        const float topZ = AccessLayout::SlideStairTopZ;
+
+        for (int i = 0; i < stepCount; ++i)
+        {
+            const float yTop = deckY - rise * static_cast<float>(i);
+            const float zFront = topZ - run * static_cast<float>(i);
+            const float zBack = zFront - run;
+            DrawBlock(stairLeft, yTop - 0.10f, zBack, stairRight, yTop, zFront,
+                0.80f, 0.54f, 0.20f);
+            DrawBlock(stairLeft - 0.08f, yTop, zBack, stairLeft, yTop + 0.62f, zFront,
+                0.70f, 0.46f, 0.16f);
+            DrawBlock(stairRight, yTop, zBack, stairRight + 0.08f, yTop + 0.62f, zFront,
+                0.70f, 0.46f, 0.16f);
+            DrawBlock(stairLeft - 0.10f, yTop + 0.56f, zBack, stairLeft - 0.02f, yTop + 0.66f, zFront,
+                0.62f, 0.40f, 0.14f);
+            DrawBlock(stairRight + 0.02f, yTop + 0.56f, zBack, stairRight + 0.10f, yTop + 0.66f, zFront,
+                0.62f, 0.40f, 0.14f);
+        }
+
+        const float landingZ = AccessLayout::SlideStairBottomZ;
+        DrawBlock(12.92f, -0.72f, landingZ - 0.55f, 14.28f, -0.52f, landingZ + 0.08f,
+            0.48f, 0.31f, 0.16f);
+        DrawBlock(13.50f, -0.72f, landingZ - 0.55f, 14.40f, -0.52f, -8.45f,
+            0.48f, 0.31f, 0.16f);
+    }
+
+    void DrawEntranceStairs()
+    {
+        const float rise = (AccessLayout::PromenadeTop - AccessLayout::FloorTop) /
+            static_cast<float>(AccessLayout::ParkStepCount);
+        for (int i = 0; i < AccessLayout::ParkStepCount; ++i)
+        {
+            const float x0 = AccessLayout::ParkStairOuterOldX +
+                AccessLayout::ParkStepRun * static_cast<float>(i);
+            const float x1 = x0 + AccessLayout::ParkStepRun;
+            const float yTop = AccessLayout::FloorTop + rise * static_cast<float>(i + 1);
+            DrawBlock(x0, AccessLayout::FloorTop, AccessLayout::StairZ0,
+                x1, yTop, AccessLayout::StairZ1,
+                0.80f, 0.54f, 0.20f);
+            DrawBlock(x0, yTop, AccessLayout::StairZ0 - 0.08f,
+                x1, yTop + 0.42f, AccessLayout::StairZ0,
+                0.70f, 0.46f, 0.16f);
+            DrawBlock(x0, yTop, AccessLayout::StairZ1,
+                x1, yTop + 0.42f, AccessLayout::StairZ1 + 0.08f,
+                0.70f, 0.46f, 0.16f);
+        }
     }
 
     void DrawSlide()
@@ -275,37 +436,58 @@ namespace
                 p.x + 0.08f, p.y, p.z + 0.08f,
                 0.76f, 0.78f, 0.80f);
         }
+
+        DrawSlideStairs();
     }
 
     void DrawWaterWheel(float timeSeconds)
     {
-        const float centerY = 1.25f;
-        DrawBlock(25.65f, -0.65f, -1.15f, 25.88f, centerY, -0.92f,
-            0.55f, 0.35f, 0.16f);
-        DrawBlock(27.12f, -0.65f, -1.15f, 27.35f, centerY, -0.92f,
-            0.55f, 0.35f, 0.16f);
+        const float centerX = 26.5f;
+        const float centerY = 0.22f;
+        const float centerZ = -0.98f;
+        const float halfWidth = 0.16f;
+
+        DrawBlock(24.88f, -2.00f, -1.24f, 25.16f, centerY + 0.22f, -0.72f,
+            0.46f, 0.30f, 0.14f);
+        DrawBlock(27.84f, -2.00f, -1.24f, 28.12f, centerY + 0.22f, -0.72f,
+            0.46f, 0.30f, 0.14f);
+        DrawBlock(24.88f, centerY - 0.08f, -1.30f, 25.28f, centerY + 0.08f, -0.66f,
+            0.58f, 0.60f, 0.64f);
+        DrawBlock(27.72f, centerY - 0.08f, -1.30f, 28.12f, centerY + 0.08f, -0.66f,
+            0.58f, 0.60f, 0.64f);
+        DrawBlock(24.82f, -2.00f, -1.30f, 25.22f, -1.82f, -0.66f,
+            0.38f, 0.36f, 0.32f);
+        DrawBlock(27.78f, -2.00f, -1.30f, 28.18f, -1.82f, -0.66f,
+            0.38f, 0.36f, 0.32f);
 
         glPushMatrix();
-        glTranslatef(26.5f, centerY, -0.98f);
+        glTranslatef(centerX, centerY, centerZ);
         glRotatef(timeSeconds * 38.0f, 0.0f, 0.0f, 1.0f);
-        glDisable(GL_LIGHTING);
-        glColor3f(0.98f, 0.66f, 0.12f);
-        glBegin(GL_LINE_LOOP);
-        for (int i = 0; i < 32; i++)
-        {
-            const float a = 2.0f * Pi * i / 32.0f;
-            glVertex3f(cosf(a), sinf(a), 0.0f);
-        }
-        glEnd();
+        glEnable(GL_LIGHTING);
 
-        glBegin(GL_LINES);
-        for (int i = 0; i < 8; i++)
+        DrawWheelRim(0.86f, 1.12f, halfWidth, 36, 0.92f, 0.58f, 0.12f);
+        DrawWheelRim(0.28f, 0.42f, halfWidth * 0.72f, 20, 0.78f, 0.46f, 0.10f);
+        DrawCylinderZ(0.12f, -0.28f, 0.28f, 16, 0.62f, 0.64f, 0.68f);
+
+        for (int i = 0; i < 8; ++i)
         {
-            const float a = 2.0f * Pi * i / 8.0f;
-            glVertex3f(0.0f, 0.0f, 0.0f);
-            glVertex3f(cosf(a), sinf(a), 0.0f);
+            glPushMatrix();
+            glRotatef(i * 45.0f, 0.0f, 0.0f, 1.0f);
+            DrawBlock(0.38f, -0.055f, -0.07f, 0.90f, 0.055f, 0.07f,
+                0.84f, 0.50f, 0.12f);
+            glPopMatrix();
         }
-        glEnd();
+
+        for (int i = 0; i < 12; ++i)
+        {
+            glPushMatrix();
+            glRotatef(i * 30.0f, 0.0f, 0.0f, 1.0f);
+            DrawBlock(0.96f, -0.10f, -0.20f, 1.28f, 0.10f, 0.20f,
+                0.96f, 0.72f, 0.18f);
+            DrawBlock(1.22f, -0.16f, -0.20f, 1.30f, 0.16f, 0.20f,
+                0.88f, 0.58f, 0.12f);
+            glPopMatrix();
+        }
         glPopMatrix();
     }
 
@@ -330,17 +512,9 @@ namespace
             0.48f, 0.31f, 0.16f);
         DrawBlock(13.5f, -0.72f, -8.5f, 14.4f, -0.52f, 1.25f,
             0.48f, 0.31f, 0.16f);
-        DrawBlock(OldLayout::WaterParkLeft, -0.72f, 0.7f,
-            OldLayout::WaterParkRight, -0.52f, 1.8f,
+        DrawBlock(OldLayout::WaterParkLeft + 0.28f, -0.72f, 0.7f,
+            OldLayout::WaterParkRight - 0.28f, -0.52f, 1.52f,
             0.48f, 0.31f, 0.16f);
-        for (int i = 0; i <= 20; i += 2)
-        {
-            const float x = OldLayout::WaterParkLeft + static_cast<float>(i);
-            DrawBlock(x, -0.35f, 0.72f, x + 0.12f, 0.12f, 0.84f,
-                0.68f, 0.48f, 0.25f);
-            DrawBlock(x, -0.35f, 1.66f, x + 0.12f, 0.12f, 1.78f,
-                0.68f, 0.48f, 0.25f);
-        }
     }
 }
 
@@ -367,20 +541,9 @@ void WaterPark::Draw(float timeSeconds) const
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, materialSpecular);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 28.0f);
 
-    glDisable(GL_LIGHTING);
-    glDisable(GL_TEXTURE_2D);
-    glColor3f(0.15f, 0.72f, 0.78f);
-    glLineWidth(4.0f);
-    glBegin(GL_LINE_LOOP);
-    glVertex3f(OldLayout::WaterParkLeft + 0.12f, -0.99f, WorldLayout::BackZ + 0.12f);
-    glVertex3f(OldLayout::WaterParkRight - 0.12f, -0.99f, WorldLayout::BackZ + 0.12f);
-    glVertex3f(OldLayout::WaterParkRight - 0.12f, -0.99f, WorldLayout::FrontZ - 0.12f);
-    glVertex3f(OldLayout::WaterParkLeft + 0.12f, -0.99f, WorldLayout::FrontZ - 0.12f);
-    glEnd();
-    glLineWidth(1.0f);
-
     glEnable(GL_LIGHTING);
     DrawPromenade();
+    DrawEntranceStairs();
     DrawBlock(OldLayout::WaterParkLeft, -2.25f, WorldLayout::BackZ,
         OldLayout::WaterParkRight, -2.0f, WorldLayout::FrontZ,
         0.12f, 0.25f, 0.22f);
@@ -398,5 +561,15 @@ void WaterPark::Draw(float timeSeconds) const
     DrawWater(timeSeconds);
 
     glPopMatrix();
+    glDisable(GL_TEXTURE_2D);
+    SceneDraw::SetLighting(0.34f, 16.0f);
+    SceneDraw::DrawZoneFence(
+        WorldLayout::WaterParkLeft + WorldLayout::FenceInset,
+        WorldLayout::WaterParkRight - WorldLayout::FenceInset,
+        WorldLayout::BackZ + WorldLayout::FenceInset,
+        WorldLayout::FrontZ - WorldLayout::FenceInset,
+        WorldLayout::CenterZ,
+        WorldLayout::FenceGateHalf,
+        WorldLayout::VisibleFloorY);
     glPopAttrib();
 }

@@ -1,5 +1,6 @@
 #include "Seaport.h"
 #include "WorldLayout.h"
+#include "SceneDraw.h"
 #include <windows.h>
 #include <GL/gl.h>
 #include <cmath>
@@ -91,11 +92,11 @@ namespace
         DrawDockSection(36.0f, 39.0f, -14.0f, 1.1f);
         DrawDockSection(46.0f, 49.0f, -14.0f, 1.1f);
         DrawDockSection(36.0f, 49.0f, -4.1f, -3.0f);
-        DrawDockSection(32.4f, 36.5f, 0.7f, 1.8f);
+        DrawDockSection(32.78f, 36.5f, 0.7f, 1.52f);
 
         glDisable(GL_TEXTURE_2D);
-        const float postColumns[] = { 36.15f, 38.7f, 46.15f, 48.7f };
-        for (float z = -13.5f; z <= 0.5f; z += 2.1f)
+        const float postColumns[] = { 36.12f, 38.72f, 46.12f, 48.72f };
+        for (float z = -13.7f; z <= 0.85f; z += 2.05f)
         {
             for (float x : postColumns)
             {
@@ -103,14 +104,58 @@ namespace
                     0.48f, 0.30f, 0.15f);
             }
         }
-        DrawBlock(36.15f, 0.34f, -13.5f, 36.31f, 0.45f, 0.7f,
+        DrawBlock(36.12f, 0.34f, -13.7f, 36.28f, 0.46f, 1.02f,
             0.57f, 0.39f, 0.21f);
-        DrawBlock(38.7f, 0.34f, -13.5f, 38.86f, 0.45f, 0.7f,
+        DrawBlock(38.72f, 0.34f, -13.7f, 38.88f, 0.46f, 1.02f,
             0.57f, 0.39f, 0.21f);
-        DrawBlock(46.15f, 0.34f, -13.5f, 46.31f, 0.45f, 0.7f,
+        DrawBlock(46.12f, 0.34f, -13.7f, 46.28f, 0.46f, 1.02f,
             0.57f, 0.39f, 0.21f);
-        DrawBlock(48.7f, 0.34f, -13.5f, 48.86f, 0.45f, 0.7f,
+        DrawBlock(48.72f, 0.34f, -13.7f, 48.88f, 0.46f, 1.02f,
             0.57f, 0.39f, 0.21f);
+
+        glEnable(GL_TEXTURE_2D);
+        DrawDockSection(AccessLayout::PortDockOldX0, AccessLayout::PortDockOldX1,
+            AccessLayout::PortDockOldZ0, AccessLayout::PortDockOldZ1);
+        glDisable(GL_TEXTURE_2D);
+    }
+
+    void DrawGateAccess()
+    {
+        const float postXs[] = {
+            AccessLayout::PortDockOldX0 + 0.08f,
+            AccessLayout::PortDockOldX1 - 0.24f
+        };
+        const float postZs[] = {
+            AccessLayout::PortDockOldZ0 + 0.08f,
+            AccessLayout::PortDockOldZ1 - 0.24f
+        };
+        for (float x : postXs)
+        {
+            for (float z : postZs)
+            {
+                DrawBlock(x, -2.00f, z, x + 0.16f, -0.42f, z + 0.16f,
+                    0.48f, 0.30f, 0.15f);
+            }
+        }
+
+        const float rise = (AccessLayout::DockTop - AccessLayout::FloorTop) /
+            static_cast<float>(AccessLayout::PortStepCount);
+        for (int i = 0; i < AccessLayout::PortStepCount; ++i)
+        {
+            const float x0 = AccessLayout::PortStairOuterOldX +
+                AccessLayout::PortStepRun * static_cast<float>(i);
+            const float x1 = x0 + AccessLayout::PortStepRun;
+            const float yTop = AccessLayout::FloorTop + rise * static_cast<float>(i + 1);
+            DrawBlock(x0, AccessLayout::FloorTop, AccessLayout::StairZ0,
+                x1, yTop, AccessLayout::StairZ1,
+                0.62f, 0.42f, 0.22f);
+            DrawBlock(x0, yTop, AccessLayout::StairZ0 - 0.08f,
+                x1, yTop + 0.42f, AccessLayout::StairZ0,
+                0.57f, 0.39f, 0.21f);
+            DrawBlock(x0, yTop, AccessLayout::StairZ1,
+                x1, yTop + 0.42f, AccessLayout::StairZ1 + 0.08f,
+                0.57f, 0.39f, 0.21f);
+        }
     }
 
     void DrawHarborWater(float timeSeconds)
@@ -311,26 +356,25 @@ void Seaport::Draw(float timeSeconds, unsigned int dockTexture) const
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, materialSpecular);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 36.0f);
 
-    glDisable(GL_LIGHTING);
-    glDisable(GL_TEXTURE_2D);
-    glColor3f(0.88f, 0.45f, 0.12f);
-    glLineWidth(4.0f);
-    glBegin(GL_LINE_LOOP);
-    glVertex3f(OldLayout::SeaportLeft + 0.12f, -0.99f, WorldLayout::BackZ + 0.12f);
-    glVertex3f(OldLayout::SeaportRight - 0.12f, -0.99f, WorldLayout::BackZ + 0.12f);
-    glVertex3f(OldLayout::SeaportRight - 0.12f, -0.99f, WorldLayout::FrontZ - 0.12f);
-    glVertex3f(OldLayout::SeaportLeft + 0.12f, -0.99f, WorldLayout::FrontZ - 0.12f);
-    glEnd();
-    glLineWidth(1.0f);
-
     glEnable(GL_LIGHTING);
     DrawBlock(OldLayout::SeaportLeft, -2.25f, WorldLayout::BackZ,
         OldLayout::SeaportRight, -2.0f, WorldLayout::FrontZ,
         0.12f, 0.22f, 0.19f);
     DrawHarborWater(timeSeconds);
     DrawDocks(dockTexture);
+    DrawGateAccess();
     DrawAnimatedCrafts(timeSeconds);
 
     glPopMatrix();
+    glDisable(GL_TEXTURE_2D);
+    SceneDraw::SetLighting(0.32f, 16.0f);
+    SceneDraw::DrawZoneFence(
+        WorldLayout::SeaportLeft + WorldLayout::FenceInset,
+        WorldLayout::SeaportRight - WorldLayout::FenceInset,
+        WorldLayout::BackZ + WorldLayout::FenceInset,
+        WorldLayout::FrontZ - WorldLayout::FenceInset,
+        WorldLayout::CenterZ,
+        WorldLayout::FenceGateHalf,
+        WorldLayout::VisibleFloorY);
     glPopAttrib();
 }
