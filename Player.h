@@ -6,6 +6,8 @@
 #include "Collision.h"
 #include <cmath>
 #include <string>
+#include "Characters.h"
+#include "WorldLayout.h"
 
 using enum Color;
 
@@ -77,7 +79,7 @@ public:
         UpdateMouseMode();
     }
 
-    void Walk()
+    void Walk(const CharacterManager* characters = nullptr)
     {
         if (!initialized)
             InitMouse();
@@ -172,6 +174,10 @@ public:
             camX += cos(dir) * speed;
             camZ += sin(dir) * speed;
         }
+
+        if (characters != nullptr)
+            characters->ResolvePlayerCollision(camX, camZ, camY, WorldLayout::PlayerRadius);
+        Collision::ResolvePlayer(camX, camZ);
 
         Collision::ResolvePlayer(camX, camZ);
         const float targetY = Collision::GroundHeight(camX, camZ, camY);
