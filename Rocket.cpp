@@ -146,13 +146,14 @@ namespace
     }
 }
 
-void Rocket::Launch()
+bool Rocket::Launch()
 {
-    if (!launched_)
-    {
-        launchStartMs_ = GetTickCount64();
-        launched_ = true;
-    }
+    if (launched_)
+        return false;
+
+    launchStartMs_ = GetTickCount64();
+    launched_ = true;
+    return true;
 }
 
 float Rocket::ElapsedSeconds() const

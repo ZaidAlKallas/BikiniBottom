@@ -19,6 +19,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Characters.cpp" />
     <ClCompile Include="GLTexture.cpp" />
     <ClCompile Include="math3d.cpp" />
     <ClCompile Include="Model_3DS.cpp" />
@@ -34,6 +35,7 @@
     <ClCompile Include="KrustyKrab.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Characters.h" />
     <ClInclude Include="GLTexture.h" />
     <ClInclude Include="math3d.h" />
     <ClInclude Include="Model_3DS.h" />
