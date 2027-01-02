@@ -158,6 +158,10 @@ static void DrawLocationHint()
         DrawText2D(18.0f, 448.0f, "Inside the Krusty Krab", 1.0f, 0.82f, 0.28f);
     else if (fabsf(x - TownLayout::PlazaX) < 8.0f && fabsf(z - TownLayout::PlazaZ) < 5.0f)
         DrawText2D(18.0f, 448.0f, "Krusty Krab Plaza", 1.0f, 0.82f, 0.28f);
+    else if (x >= WorldLayout::WaterParkLeft && x <= WorldLayout::WaterParkRight)
+        DrawText2D(18.0f, 448.0f, "Amusement Park", 0.35f, 0.90f, 0.92f);
+    else if (x >= WorldLayout::SeaportLeft && x <= WorldLayout::SeaportRight)
+        DrawText2D(18.0f, 448.0f, "Seaport", 0.95f, 0.72f, 0.32f);
     else if (x < WorldLayout::MidX)
         DrawText2D(18.0f, 448.0f, "Conch Street", 0.95f, 0.90f, 0.70f);
 

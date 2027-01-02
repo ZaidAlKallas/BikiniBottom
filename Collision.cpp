@@ -251,6 +251,145 @@ namespace
             PushOutOfBox(x, z, box, playerRadius);
     }
 
+    void ResolveZoneFence(float& x, float& z, float playerRadius,
+        float left, float right, float back, float front, float gateCenter)
+    {
+        const float t = WorldLayout::FenceHalfThickness;
+        const float gateHalf = WorldLayout::FenceGateHalf;
+        const Box walls[] = {
+            { left - t, left + t, back - t, gateCenter - gateHalf },
+            { left - t, left + t, gateCenter + gateHalf, front + t },
+            { right - t, right + t, back - t, front + t },
+            { left - t, right + t, back - t, back + t },
+            { left - t, right + t, front - t, front + t }
+        };
+
+        for (const Box& wall : walls)
+            PushOutOfBox(x, z, wall, playerRadius);
+    }
+
+    bool InsideRect(float x, float z, float x0, float x1, float z0, float z1)
+    {
+        return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    }
+
+    float Lerp(float a, float b, float t)
+    {
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        return a + (b - a) * t;
+    }
+
+    void ResolveAccessRails(float& x, float& z)
+    {
+        const float parkStairX0 = AccessLayout::ParkStairOuterOldX + AccessLayout::ParkShiftX;
+        const float parkStairX1 = AccessLayout::ParkStairInnerOldX + AccessLayout::ParkShiftX;
+        const float portStairX0 = AccessLayout::PortStairOuterOldX + AccessLayout::PortShiftX;
+        const float portStairX1 = AccessLayout::PortStairInnerOldX + AccessLayout::PortShiftX;
+        const float slideX0 = AccessLayout::SlideStairLeftOld + AccessLayout::ParkShiftX;
+        const float slideX1 = AccessLayout::SlideStairRightOld + AccessLayout::ParkShiftX;
+        const float railPad = 0.16f;
+
+        if (x >= parkStairX0 - 0.08f && x <= parkStairX1 + 0.08f &&
+            z >= AccessLayout::StairZ0 - 0.20f && z <= AccessLayout::StairZ1 + 0.20f)
+        {
+            z = Clamp(z, AccessLayout::StairZ0 + railPad, AccessLayout::StairZ1 - railPad);
+        }
+
+        if (x >= portStairX0 - 0.08f && x <= portStairX1 + 0.08f &&
+            z >= AccessLayout::StairZ0 - 0.20f && z <= AccessLayout::StairZ1 + 0.20f)
+        {
+            z = Clamp(z, AccessLayout::StairZ0 + railPad, AccessLayout::StairZ1 - railPad);
+        }
+
+        if (z >= AccessLayout::SlideStairBottomZ && z <= AccessLayout::SlideStairTopZ &&
+            x >= slideX0 - 0.18f && x <= slideX1 + 0.18f)
+        {
+            x = Clamp(x, slideX0 + railPad, slideX1 - railPad);
+        }
+    }
+
+    bool TryAccessHeight(float x, float z, float& height)
+    {
+        const float deckX0 = AccessLayout::SlideDeckOldX0 + AccessLayout::ParkShiftX;
+        const float deckX1 = AccessLayout::SlideDeckOldX1 + AccessLayout::ParkShiftX;
+        if (InsideRect(x, z, deckX0, deckX1,
+            AccessLayout::SlideDeckOldZ0, AccessLayout::SlideDeckOldZ1))
+        {
+            height = AccessLayout::CameraYOn(AccessLayout::SlideDeckTop);
+            return true;
+        }
+
+        const float slideX0 = AccessLayout::SlideStairLeftOld + AccessLayout::ParkShiftX;
+        const float slideX1 = AccessLayout::SlideStairRightOld + AccessLayout::ParkShiftX;
+        if (InsideRect(x, z, slideX0, slideX1,
+            AccessLayout::SlideStairBottomZ, AccessLayout::SlideStairTopZ))
+        {
+            const float t = (z - AccessLayout::SlideStairBottomZ) /
+                (AccessLayout::SlideStairTopZ - AccessLayout::SlideStairBottomZ);
+            height = AccessLayout::CameraYOn(
+                Lerp(AccessLayout::PromenadeTop, AccessLayout::SlideDeckTop, t));
+            return true;
+        }
+
+        const float parkStairX0 = AccessLayout::ParkStairOuterOldX + AccessLayout::ParkShiftX;
+        const float parkStairX1 = AccessLayout::ParkStairInnerOldX + AccessLayout::ParkShiftX;
+        if (InsideRect(x, z, parkStairX0, parkStairX1,
+            AccessLayout::StairZ0, AccessLayout::StairZ1))
+        {
+            const float t = (x - parkStairX0) / (parkStairX1 - parkStairX0);
+            height = AccessLayout::CameraYOn(
+                Lerp(AccessLayout::FloorTop, AccessLayout::PromenadeTop, t));
+            return true;
+        }
+
+        const float portStairX0 = AccessLayout::PortStairOuterOldX + AccessLayout::PortShiftX;
+        const float portStairX1 = AccessLayout::PortStairInnerOldX + AccessLayout::PortShiftX;
+        if (InsideRect(x, z, portStairX0, portStairX1,
+            AccessLayout::StairZ0, AccessLayout::StairZ1))
+        {
+            const float t = (x - portStairX0) / (portStairX1 - portStairX0);
+            height = AccessLayout::CameraYOn(
+                Lerp(AccessLayout::FloorTop, AccessLayout::DockTop, t));
+            return true;
+        }
+
+        const float parkLeft = OldLayout::WaterParkLeft + AccessLayout::ParkShiftX;
+        if (InsideRect(x, z, parkLeft, parkLeft + 1.50f, -8.45f, -7.55f) ||
+            InsideRect(x, z, 13.50f + AccessLayout::ParkShiftX,
+                14.40f + AccessLayout::ParkShiftX, -8.50f, 1.25f) ||
+            InsideRect(x, z, parkLeft + 0.28f,
+                OldLayout::WaterParkRight + AccessLayout::ParkShiftX - 0.28f,
+                0.70f, 1.52f) ||
+            InsideRect(x, z, 12.92f + AccessLayout::ParkShiftX,
+                14.28f + AccessLayout::ParkShiftX,
+                AccessLayout::SlideStairBottomZ - 0.55f,
+                AccessLayout::SlideStairBottomZ + 0.08f))
+        {
+            height = AccessLayout::CameraYOn(AccessLayout::PromenadeTop);
+            return true;
+        }
+
+        const float portDockX0 = AccessLayout::PortDockOldX0 + AccessLayout::PortShiftX;
+        const float portDockX1 = AccessLayout::PortDockOldX1 + AccessLayout::PortShiftX;
+        if (InsideRect(x, z, portDockX0, portDockX1,
+                AccessLayout::PortDockOldZ0, AccessLayout::PortDockOldZ1) ||
+            InsideRect(x, z, 36.0f + AccessLayout::PortShiftX,
+                39.0f + AccessLayout::PortShiftX, -14.0f, 1.1f) ||
+            InsideRect(x, z, 46.0f + AccessLayout::PortShiftX,
+                49.0f + AccessLayout::PortShiftX, -14.0f, 1.1f) ||
+            InsideRect(x, z, 36.0f + AccessLayout::PortShiftX,
+                49.0f + AccessLayout::PortShiftX, -4.1f, -3.0f) ||
+            InsideRect(x, z, 32.78f + AccessLayout::PortShiftX,
+                36.5f + AccessLayout::PortShiftX, 0.7f, 1.52f))
+        {
+            height = AccessLayout::CameraYOn(AccessLayout::DockTop);
+            return true;
+        }
+
+        return false;
+    }
+
     float SquidStairHeight(float localX, float localZ)
     {
         const float twoPi = 6.2831853f;
@@ -284,6 +423,19 @@ void Collision::ResolvePlayer(float& x, float& z)
             0.22f, radius);
         ResolveKrabWalls(x, z, radius);
         ResolveFurniture(x, z, radius);
+        ResolveZoneFence(x, z, radius,
+            WorldLayout::WaterParkLeft + WorldLayout::FenceInset,
+            WorldLayout::WaterParkRight - WorldLayout::FenceInset,
+            WorldLayout::BackZ + WorldLayout::FenceInset,
+            WorldLayout::FrontZ - WorldLayout::FenceInset,
+            WorldLayout::CenterZ);
+        ResolveZoneFence(x, z, radius,
+            WorldLayout::SeaportLeft + WorldLayout::FenceInset,
+            WorldLayout::SeaportRight - WorldLayout::FenceInset,
+            WorldLayout::BackZ + WorldLayout::FenceInset,
+            WorldLayout::FrontZ - WorldLayout::FenceInset,
+            WorldLayout::CenterZ);
+        ResolveAccessRails(x, z);
         x = Clamp(x, WorldLayout::WorldLeft + radius, WorldLayout::WorldRight - radius);
         z = Clamp(z, WorldLayout::BackZ + radius, WorldLayout::PlayableFrontZ - radius);
     }
@@ -291,6 +443,10 @@ void Collision::ResolvePlayer(float& x, float& z)
 
 float Collision::GroundHeight(float x, float z, float currentCamY)
 {
+    float accessHeight = 0.0f;
+    if (TryAccessHeight(x, z, accessHeight))
+        return accessHeight;
+
     const float localX = x - TownLayout::SquidX;
     const float localZ = z - TownLayout::SquidZ;
     const float dist = sqrtf(localX * localX + localZ * localZ);

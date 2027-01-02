@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 
 namespace WorldLayout
 {
@@ -39,6 +40,10 @@ namespace WorldLayout
 
     inline constexpr float PlayableFrontZ = 7.2f;
     inline constexpr float PlayerRadius = 0.38f;
+
+    inline constexpr float FenceInset = 0.18f;
+    inline constexpr float FenceGateHalf = 1.20f;
+    inline constexpr float FenceHalfThickness = 0.07f;
 }
 
 // Bikini Bottom town on the left half: Conch Street, plaza, and restaurants.
@@ -98,4 +103,77 @@ namespace OldLayout
     inline constexpr float WaterParkRight = WaterParkCenterX + SectionHalf;
     inline constexpr float SeaportLeft = SeaportCenterX - SectionHalf;
     inline constexpr float SeaportRight = SeaportCenterX + SectionHalf;
+}
+
+// Shared access geometry so stairs, platforms, railings, and player height stay aligned.
+namespace AccessLayout
+{
+    inline constexpr float ParkShiftX =
+        WorldLayout::WaterParkCenterX - OldLayout::WaterParkCenterX;
+    inline constexpr float PortShiftX =
+        WorldLayout::SeaportCenterX - OldLayout::SeaportCenterX;
+    inline constexpr float CameraLift = 0.0f - WorldLayout::VisibleFloorY;
+    inline constexpr float FloorTop = WorldLayout::VisibleFloorY;
+    inline constexpr float PromenadeTop = -0.52f;
+    inline constexpr float DockTop = -0.18f;
+    inline constexpr float SlideDeckTop = 3.48f;
+    inline constexpr float SlideDeckY = 3.34f;
+
+    inline constexpr float GateHalfWidth = WorldLayout::FenceGateHalf - 0.12f;
+    inline constexpr float StairZ0 = WorldLayout::CenterZ - GateHalfWidth;
+    inline constexpr float StairZ1 = WorldLayout::CenterZ + GateHalfWidth;
+
+    inline constexpr float ParkGateOldX =
+        OldLayout::WaterParkLeft + WorldLayout::FenceInset;
+    inline constexpr int ParkStepCount = 4;
+    inline constexpr float ParkStepRun = 0.26f;
+    inline constexpr float ParkStairOuterOldX =
+        ParkGateOldX - ParkStepCount * ParkStepRun;
+    inline constexpr float ParkStairInnerOldX = ParkGateOldX;
+
+    inline constexpr float PortGateOldX =
+        OldLayout::SeaportLeft + WorldLayout::FenceInset;
+    inline constexpr int PortStepCount = 6;
+    inline constexpr float PortStepRun = 0.26f;
+    inline constexpr float PortStairOuterOldX =
+        PortGateOldX - PortStepCount * PortStepRun;
+    inline constexpr float PortStairInnerOldX = PortGateOldX;
+    inline constexpr float PortDockOldX0 = PortGateOldX;
+    inline constexpr float PortDockOldX1 = 36.0f;
+    inline constexpr float PortDockOldZ0 = WorldLayout::CenterZ - 0.70f;
+    inline constexpr float PortDockOldZ1 = WorldLayout::CenterZ + 0.70f;
+
+    inline constexpr float SlideStairLeftOld = 12.98f;
+    inline constexpr float SlideStairRightOld = 13.86f;
+    inline constexpr int SlideStepCount = 16;
+    inline constexpr float SlideStepRun = 0.30f;
+    inline constexpr float SlideStairTopZ = -0.50f;
+    inline constexpr float SlideStairBottomZ =
+        SlideStairTopZ - SlideStepCount * SlideStepRun;
+    inline constexpr float SlideDeckOldX0 = 12.86f;
+    inline constexpr float SlideDeckOldX1 = 14.08f;
+    inline constexpr float SlideDeckOldZ0 = -0.50f;
+    inline constexpr float SlideDeckOldZ1 = 0.68f;
+    inline constexpr float SlideEntryOldX0 = 13.52f;
+    inline constexpr float SlideEntryOldX1 = 14.08f;
+    inline constexpr float SlideEntryOldZ0 = -0.22f;
+    inline constexpr float SlideEntryOldZ1 = 0.28f;
+
+    inline float CameraYOn(float surfaceY)
+    {
+        return surfaceY + CameraLift;
+    }
+
+    inline void SlidePointOld(float t, float& x, float& y, float& z)
+    {
+        x = 14.0f + 5.0f * t;
+        y = 3.6f - 3.85f * t + 0.2f * sinf(t * 2.0f * 3.14159265f);
+        z = 0.0f - 5.2f * t + 1.15f * sinf(t * 2.0f * 3.14159265f);
+    }
+
+    inline void SlidePointWorld(float t, float& x, float& y, float& z)
+    {
+        SlidePointOld(t, x, y, z);
+        x += ParkShiftX;
+    }
 }
