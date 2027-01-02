@@ -212,18 +212,20 @@ namespace
     void ResolveFurniture(float& x, float& z, float playerRadius)
     {
         const Box furniture[] = {
-            // Pineapple living room, kept against the walls so the doorway stays clear.
-            { TownLayout::PineappleX - 1.72f, TownLayout::PineappleX - 0.92f,
-              TownLayout::PineappleZ - 0.55f, TownLayout::PineappleZ + 0.55f },
-            { TownLayout::PineappleX + 1.05f, TownLayout::PineappleX + 1.62f,
-              TownLayout::PineappleZ - 0.38f, TownLayout::PineappleZ + 0.38f },
-            { TownLayout::PineappleX - 1.15f, TownLayout::PineappleX - 0.45f,
-              TownLayout::PineappleZ - 0.85f, TownLayout::PineappleZ - 0.25f },
-            // Pineapple kitchen
-            { TownLayout::PineappleX - 1.45f, TownLayout::PineappleX + 1.45f,
-              TownLayout::PineappleZ - 1.78f, TownLayout::PineappleZ - 1.28f },
-            { TownLayout::PineappleX + 0.85f, TownLayout::PineappleX + 1.45f,
-              TownLayout::PineappleZ - 1.28f, TownLayout::PineappleZ - 0.72f },
+            // Pineapple living room (couch, TV, coffee table, bookshelf)
+             { TownLayout::PineappleX - 1.94f, TownLayout::PineappleX - 1.10f,
+               TownLayout::PineappleZ - 0.42f, TownLayout::PineappleZ + 0.62f },
+             { TownLayout::PineappleX + 1.44f, TownLayout::PineappleX + 1.80f,
+               TownLayout::PineappleZ - 0.22f, TownLayout::PineappleZ + 0.42f },
+             { TownLayout::PineappleX - 0.86f, TownLayout::PineappleX - 0.34f,
+               TownLayout::PineappleZ - 0.20f, TownLayout::PineappleZ + 0.40f },
+             { TownLayout::PineappleX - 1.68f, TownLayout::PineappleX - 1.26f,
+               TownLayout::PineappleZ - 1.34f, TownLayout::PineappleZ - 0.68f },
+               // Pineapple kitchen (counter and fridge)
+               { TownLayout::PineappleX - 1.22f, TownLayout::PineappleX + 1.22f,
+                 TownLayout::PineappleZ - 1.78f, TownLayout::PineappleZ - 1.34f },
+               { TownLayout::PineappleX + 0.82f, TownLayout::PineappleX + 1.32f,
+                 TownLayout::PineappleZ - 1.34f, TownLayout::PineappleZ - 0.86f },
             // Rock house bed
             { TownLayout::RockX - 0.85f, TownLayout::RockX + 0.15f,
               TownLayout::RockZ - 1.15f, TownLayout::RockZ - 0.35f },

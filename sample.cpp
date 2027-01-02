@@ -12,6 +12,8 @@
 #include "KrustyKrab.h"
 #include "Doors.h"
 #include <cmath>
+#include "sound.h"
+#include "Characters.h"
 
 Player player;
 Rocket rocket;
@@ -21,13 +23,11 @@ Seaport seaport;
 Neighborhood neighborhood;
 KrustyKrab krustyKrab;
 UnderwaterEffects underwaterEffects;
+CharacterManager characters;
 bool playerInitialized = false;
 bool canIntract = false;
 bool underwaterEffectsInitialized = false;
 ULONGLONG previousFrameMilliseconds = 0;
-float crateX = 0.0f;
-float crateZ = -1.0f;
-
 static void DrawWorldFloor()
 {
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT |
@@ -38,7 +38,7 @@ static void DrawWorldFloor()
     // Color: Sand, Location: Neighborhood and Krusty Krab Plaza
     DrawFloorQuad(WorldLayout::WorldLeft, WorldLayout::WorldRight,
         WorldLayout::BackZ, WorldLayout::PlayableFrontZ, Color::SAND);
-    
+
     glEnable(GL_POLYGON_OFFSET_FILL); // Avoid z-fighting with the lines
     glPolygonOffset(-1.0f, -1.0f);
     // WaterPark 
@@ -76,12 +76,28 @@ static void DrawScene(float timeSeconds)
     seaport.Draw(timeSeconds, static_cast<unsigned int>(LoadTexture("crate.bmp")));
     neighborhood.Draw(timeSeconds);
     krustyKrab.Draw(timeSeconds);
+    characters.Draw();
 }
 
-static void DrawLocationHint()
+enum class WorldZone
 {
-    const float x = player.getCamX();
-    const float z = player.getCamZ();
+    PineappleInside,
+    PineappleOutside,
+    RockInside,
+    RockOutside,
+    SquidInside,
+    SquidOutside,
+    KrustyInside,
+    KrustyPlaza,
+    ConchStreet,
+    RocketZone,
+    WaterParkZone,
+    SeaportZone,
+    OpenSea
+};
+
+static WorldZone DetectZone(float x, float z)
+{
     const float pineDx = x - TownLayout::PineappleX;
     const float pineDz = z - TownLayout::PineappleZ;
     const float pineDist = sqrtf(pineDx * pineDx + pineDz * pineDz);
@@ -89,31 +105,73 @@ static void DrawLocationHint()
     const float rockDx = x - TownLayout::RockX;
     const float rockDz = z - TownLayout::RockZ;
     const float rockDist = sqrtf(rockDx * rockDx + rockDz * rockDz);
+
     const float squidDx = x - TownLayout::SquidX;
     const float squidDz = z - TownLayout::SquidZ;
     const float squidDist = sqrtf(squidDx * squidDx + squidDz * squidDz);
 
-    if (pineDist < TownLayout::PineappleInnerR)
-        DrawText2D(18.0f, 448.0f, "Inside the Pineapple House", 1.0f, 0.92f, 0.35f);
-    else if (pineDist < 5.0f)
-        DrawText2D(18.0f, 448.0f, "Pineapple House", 1.0f, 0.92f, 0.35f);
-    else if (rockDist < TownLayout::RockInnerR)
-        DrawText2D(18.0f, 448.0f, "Inside the Rock House", 0.95f, 0.70f, 0.72f);
-    else if (fabsf(x - TownLayout::RockX) < 4.0f && fabsf(z - TownLayout::RockZ) < 4.0f)
-        DrawText2D(18.0f, 448.0f, "Rock House", 0.95f, 0.70f, 0.72f);
-    else if (squidDist < TownLayout::SquidInnerR)
-        DrawText2D(18.0f, 448.0f, "Inside Squidward House", 0.55f, 0.85f, 0.90f);
-    else if (fabsf(x - TownLayout::SquidX) < 4.0f && fabsf(z - TownLayout::SquidZ) < 4.0f)
-        DrawText2D(18.0f, 448.0f, "Squidward House", 0.55f, 0.85f, 0.90f);
-    else if (fabsf(x - TownLayout::KrabX) < TownLayout::KrabHalfW &&
+    if (pineDist < TownLayout::PineappleInnerR) return WorldZone::PineappleInside;
+    if (pineDist < 5.0f) return WorldZone::PineappleOutside;
+    if (rockDist < TownLayout::RockInnerR) return WorldZone::RockInside;
+    if (fabsf(x - TownLayout::RockX) < 4.0f && fabsf(z - TownLayout::RockZ) < 4.0f)
+        return WorldZone::RockOutside;
+    if (squidDist < TownLayout::SquidInnerR) return WorldZone::SquidInside;
+    if (fabsf(x - TownLayout::SquidX) < 4.0f && fabsf(z - TownLayout::SquidZ) < 4.0f)
+        return WorldZone::SquidOutside;
+    if (fabsf(x - TownLayout::KrabX) < TownLayout::KrabHalfW &&
         fabsf(z - TownLayout::KrabZ) < TownLayout::KrabHalfD)
-        DrawText2D(18.0f, 448.0f, "Inside the Krusty Krab", 1.0f, 0.82f, 0.28f);
-    else if (fabsf(x - TownLayout::PlazaX) < 8.0f && fabsf(z - TownLayout::PlazaZ) < 5.0f)
-        DrawText2D(18.0f, 448.0f, "Krusty Krab Plaza", 1.0f, 0.82f, 0.28f);
-    else if (x < WorldLayout::MidX)
-        DrawText2D(18.0f, 448.0f, "Conch Street", 0.95f, 0.90f, 0.70f);
+        return WorldZone::KrustyInside;
+    if (fabsf(x - TownLayout::PlazaX) < 8.0f && fabsf(z - TownLayout::PlazaZ) < 5.0f)
+        return WorldZone::KrustyPlaza;
+    if (x < WorldLayout::MidX) return WorldZone::ConchStreet;
+    if (x >= WorldLayout::RocketLeft && x <= WorldLayout::RocketRight)
+        return WorldZone::RocketZone;
+    if (x >= WorldLayout::WaterParkLeft && x <= WorldLayout::WaterParkRight)
+        return WorldZone::WaterParkZone;
+    if (x >= WorldLayout::SeaportLeft && x <= WorldLayout::SeaportRight)
+        return WorldZone::SeaportZone;
+    return WorldZone::OpenSea;
+}
 
+static Audio::AmbientZone ToAmbientZone(WorldZone zone)
+{
+    switch (zone)
+    {
+    case WorldZone::PineappleInside:
+    case WorldZone::RockInside:
+    case WorldZone::SquidInside:
+        return Audio::AmbientZone::HOUSE;
+    case WorldZone::KrustyInside:
+        return Audio::AmbientZone::KRUSTY_KRAB;
+    case WorldZone::SeaportZone:
+        return Audio::AmbientZone::SEAPORT;
+    default:
+        return Audio::AmbientZone::UNDERWATER;
+    }
+}
+
+static void DrawLocationHint(WorldZone zone)
+{
     canIntract = false;
+    switch (zone)
+    {
+    case WorldZone::PineappleInside:  DrawText2D(18.0f, 448.0f, "Inside the Pineapple House", 1.0f, 0.92f, 0.35f); break;
+    case WorldZone::PineappleOutside: DrawText2D(18.0f, 448.0f, "Pineapple House", 1.0f, 0.92f, 0.35f); break;
+    case WorldZone::RockInside:       DrawText2D(18.0f, 448.0f, "Inside the Rock House", 0.95f, 0.70f, 0.72f); break;
+    case WorldZone::RockOutside:      DrawText2D(18.0f, 448.0f, "Rock House", 0.95f, 0.70f, 0.72f); break;
+    case WorldZone::SquidInside:      DrawText2D(18.0f, 448.0f, "Inside Squidward House", 0.55f, 0.85f, 0.90f); break;
+    case WorldZone::SquidOutside:     DrawText2D(18.0f, 448.0f, "Squidward House", 0.55f, 0.85f, 0.90f); break;
+    case WorldZone::KrustyInside:     DrawText2D(18.0f, 448.0f, "Inside the Krusty Krab", 1.0f, 0.82f, 0.28f); break;
+    case WorldZone::KrustyPlaza:      DrawText2D(18.0f, 448.0f, "Krusty Krab Plaza", 1.0f, 0.82f, 0.28f); break;
+    case WorldZone::ConchStreet:      DrawText2D(18.0f, 448.0f, "Conch Street", 0.95f, 0.90f, 0.70f); break;
+    case WorldZone::RocketZone:       DrawText2D(18.0f, 448.0f, "Rocket Launch Pad", 0.95f, 0.75f, 0.22f); break;
+    case WorldZone::WaterParkZone:    DrawText2D(18.0f, 448.0f, "Water Park & Coral Reef", 0.35f, 0.88f, 0.95f); break;
+    case WorldZone::SeaportZone:      DrawText2D(18.0f, 448.0f, "Bikini Bottom Seaport", 0.92f, 0.58f, 0.25f); break;
+    default: break;
+    }
+
+    const float x = player.getCamX();
+    const float z = player.getCamZ();
     if (Doors::NearInteractable(x, z))
     {
         if (Doors::NearestIsOpen(x, z)) {
@@ -125,18 +183,24 @@ static void DrawLocationHint()
             canIntract = true;
         }
     }
+
+    if (Audio::IsMuted())
+        DrawText2D(450.0f, 448.0f, "Sound: OFF (M)", 0.95f, 0.45f, 0.45f);
+    else
+        DrawText2D(450.0f, 448.0f, "Sound: ON (M)", 0.55f, 0.95f, 0.65f);
 }
 
 // Runs every frame. Write your drawing here.
 void DrawGLScene()
 {
+    Audio::HandleMuteInput(keys['M']);
     if (!playerInitialized)
     {
         player.InitMouse();
         playerInitialized = true;
     }
-    if (keys[VK_SPACE])
-        rocket.Launch();
+    if (keys[VK_SPACE] && rocket.Launch())
+        Audio::PlaySfx(Audio::Sfx::ROCKET);
 
     const ULONGLONG frameMilliseconds = GetTickCount64();
     const float timeSeconds = static_cast<float>(frameMilliseconds) / 1000.0f;
@@ -146,9 +210,14 @@ void DrawGLScene()
     if (deltaTime > 0.1f)
         deltaTime = 0.1f;
     previousFrameMilliseconds = frameMilliseconds;
-    Doors::HandleInput(player.getCamX(), player.getCamZ());
+    if (Doors::HandleInput(player.getCamX(), player.getCamZ()))
+        Audio::PlaySfx(Audio::Sfx::DOOR);
     Doors::Update(deltaTime);
-    player.Walk();  // move the camera and set the view matrix
+    characters.Update(deltaTime);
+    player.Walk(&characters);
+
+    const WorldZone currentZone = DetectZone(player.getCamX(), player.getCamZ());
+    Audio::UpdateAmbient(ToAmbientZone(currentZone));
 
     if (!underwaterEffectsInitialized)
     {
@@ -167,7 +236,7 @@ void DrawGLScene()
 
     underwaterEffects.render(camera, deltaTime, frameMilliseconds);
 
-    DrawLocationHint();
+    DrawLocationHint(currentZone);
     DrawCrosshair(canIntract);
 }
 

@@ -44,16 +44,21 @@ namespace
     }
 }
 
-void Doors::HandleInput(float playerX, float playerZ)
+bool Doors::HandleInput(float playerX, float playerZ)
 {
+    bool toggled = false;
     const bool openKey = isClicked;
     if (openKey && !previousOpenKey)
     {
         const int index = NearestDoor(playerX, playerZ);
         if (index >= 0)
+        {
             doors[index].open = !doors[index].open;
+            toggled = true;
+        }
     }
     previousOpenKey = openKey;
+    return toggled;
 }
 
 void Doors::Update(float deltaTime)
