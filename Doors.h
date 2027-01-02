@@ -2,7 +2,7 @@
 
 namespace Doors
 {
-    void HandleInput(float playerX, float playerZ);
+    bool HandleInput(float playerX, float playerZ);
     void Update(float deltaTime);
 
     float Pineapple();

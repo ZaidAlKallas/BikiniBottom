@@ -7,6 +7,8 @@
 #include "WorldLayout.h"
 #include <cmath>
 #include <string>
+#include "Characters.h"
+#include "WorldLayout.h"
 
 using enum Color;
 
@@ -19,8 +21,9 @@ class Player {
     float pitch = 0.0f;
     float step = 0.0f;
 
-	float movementSpeed = 0.1f;
-	float cameraSensitivity = 0.002f;
+    const float movementSpeed = 0.1f;
+    const float cameraSensitivity = 0.002f;
+    const float sprinting = 3.8f;
 
     bool initialized = false;
     bool previousCaptureState = false;
@@ -81,14 +84,13 @@ public:
         UpdateMouseMode();
     }
 
-    void Walk()
+    void Walk(const CharacterManager* characters = nullptr)
     {
         if (!initialized)
             InitMouse();
 
-        const bool overviewKeyPressed = keys['H'];
+        const bool overviewKeyPressed = keys['H'] || keys['Q'];
         if (overviewKeyPressed && !previousOverviewKey)
-        {
             overviewMode = !overviewMode;
             if (!overviewMode)
             {
@@ -102,6 +104,7 @@ public:
                 slideT = 0.0f;
             }
         }
+
         previousOverviewKey = overviewKeyPressed;
 
         if (overviewMode)
@@ -112,7 +115,7 @@ public:
 
             glMatrixMode(GL_PROJECTION);
             glLoadIdentity();
-            glOrtho(-75.0, 75.0, -38.0, 38.0, 0.1, 150.0);
+            glOrtho(-60.0, 67.0, -38.0, 38.0, 0.1, 150.0);
             glMatrixMode(GL_MODELVIEW);
             glLoadIdentity();
             gluLookAt(-5.0f, 55.0f, 35.0f,
@@ -194,10 +197,10 @@ public:
 
         // Movement
         float speed = movementSpeed;
-        
+
         if (keys[VK_SHIFT])
         {
-            speed *= 1.8f; // Sprinting
+            speed *= sprinting; // Sprinting
         }
 
         if (keys[VK_UP] || keys['W'])
@@ -225,6 +228,10 @@ public:
             camX += cos(dir) * speed;
             camZ += sin(dir) * speed;
         }
+
+        if (characters != nullptr)
+            characters->ResolvePlayerCollision(camX, camZ, camY, WorldLayout::PlayerRadius);
+        Collision::ResolvePlayer(camX, camZ);
 
         Collision::ResolvePlayer(camX, camZ);
         const float targetY = Collision::GroundHeight(camX, camZ, camY);

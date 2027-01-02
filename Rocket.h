@@ -3,7 +3,7 @@
 class Rocket
 {
 public:
-    void Launch();
+    bool Launch();
     void Draw() const;
     float ElapsedSeconds() const;
 

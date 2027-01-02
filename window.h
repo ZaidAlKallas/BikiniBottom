@@ -131,7 +131,7 @@ void ReSizeGLScene(int width, int height)
 	glViewport(0, 0, width, height);
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
-	gluPerspective(45.0, (double)width / height, 0.1, 250.0);
+	gluPerspective(45.0, (double)width / height, 0.1, 100.0);
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
 }

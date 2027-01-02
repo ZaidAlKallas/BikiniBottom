@@ -54,11 +54,13 @@ namespace TownLayout
 
     inline constexpr float PineappleX = -38.0f;
     inline constexpr float PineappleZ = -10.6f;
-    inline constexpr float PineappleRadiusXZ = 3.15f;
+    inline constexpr float PineappleRadiusXZ = 3.25f;
     inline constexpr float PineappleRadiusY = 3.55f;
-    inline constexpr float PineappleOuterR = 2.28f;
-    inline constexpr float PineappleInnerR = 1.98f;
-    inline constexpr float PineappleDoorHalf = 0.78f;
+    inline constexpr float PineappleCenterY = 2.20f;
+    inline constexpr float PineappleOuterR = 3.05f;
+    inline constexpr float PineappleInnerR = 2.25f;
+    inline constexpr float PineappleWallHeight = 2.85f;
+    inline constexpr float PineappleDoorHalf = 0.74f;
 
     inline constexpr float RockX = -26.2f;
     inline constexpr float RockZ = -10.7f;

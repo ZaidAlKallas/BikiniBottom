@@ -118,6 +118,12 @@ namespace
                 const float x0 = WorldLayout::WorldLeft + i * 3.15f;
                 const float x1 = x0 + 1.7f;
                 const float h = 0.055f + ((i + row) % 3) * 0.035f;
+                // Skip sand waves overlapping the Pineapple House floor
+                const float dx = (x0 + 1.45f) - TownLayout::PineappleX;
+                const float dz = (z + 0.58f) - TownLayout::PineappleZ;
+                const float clearRadius = TownLayout::PineappleInnerR + 1.60f;
+                if (dx * dx + dz * dz < clearRadius * clearRadius)
+                    continue;
                 glColor3f(0.92f - row * 0.018f, 0.80f - row * 0.014f,
                     0.50f - row * 0.012f);
                 glNormal3f(0.0f, 1.0f, 0.15f);
@@ -236,30 +242,202 @@ namespace
         glEnable(GL_LIGHTING);
     }
 
-    void DrawPorthole(float x, float y, float z, float yawDegrees)
+
+
+
+    void SetEmission(float red, float green, float blue)
     {
+        const GLfloat glow[] = { red, green, blue, 1.0f };
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, glow);
+    }
+
+    void ResetEmission()
+    {
+        const GLfloat none[] = { 0.0f, 0.0f, 0.0f, 1.0f };
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, none);
+    }
+
+    void DrawTranslucentDisk(float radius, int slices,
+        float red, float green, float blue, float alpha)
+    {
+        glColor4f(red, green, blue, alpha);
+        glBegin(GL_TRIANGLE_FAN);
+        glNormal3f(0.0f, 1.0f, 0.0f);
+        glVertex3f(0.0f, 0.0f, 0.0f);
+        for (int i = 0; i <= slices; ++i)
+        {
+            const float angle = 2.0f * Pi * i / slices;
+            glVertex3f(cosf(angle) * radius, 0.0f, sinf(angle) * radius);
+        }
+        glEnd();
+    }
+
+    void DrawPorthole(float x, float y, float z, float yawDegrees, bool glowing = false)
+    {
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
         glPushMatrix();
         glTranslatef(x, y, z);
         glRotatef(yawDegrees, 0.0f, 1.0f, 0.0f);
         glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-        DrawCylinder(0.30f, 0.06f, 18, 0.62f, 0.66f, 0.70f);
-        glTranslatef(0.0f, 0.062f, 0.0f);
+
+        DrawCylinder(0.32f, 0.06f, 18, 0.62f, 0.66f, 0.70f);
+        glTranslatef(0.0f, 0.065f, 0.0f);
+
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
-        glColor4f(0.55f, 0.78f, 0.92f, 0.55f);
-        DrawDisk(0.22f, 18, 0.55f, 0.78f, 0.92f);
+        if (glowing)
+            SetEmission(0.45f, 0.78f, 0.95f);
+        DrawTranslucentDisk(0.24f, 18, 0.55f, 0.82f, 0.96f, glowing ? 0.82f : 0.55f);
+        if (glowing)
+            ResetEmission();
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
+
         glPopMatrix();
+        glPopAttrib();
     }
 
-    void PineapplePoint(float lat, float lon, float& x, float& y, float& z)
+    bool InPineappleOuterDoorCut(float x, float y, float z)
+    {
+        return z > 0.5f && fabsf(x) <= 0.88f && y <= 2.02f;
+    }
+
+    bool InPineappleInnerDoorCut(float x, float y, float z)
+    {
+        return z > 0.5f && fabsf(x) <= 0.82f && y <= 1.96f;
+    }
+
+    void PineappleShellPoint(float lat, float lon, float scaleOut,
+        float& x, float& y, float& z)
     {
         const float ring = cosf(lat);
-        x = ring * cosf(lon) * TownLayout::PineappleRadiusXZ * 1.015f;
-        y = sinf(lat) * TownLayout::PineappleRadiusY;
-        z = ring * sinf(lon) * TownLayout::PineappleRadiusXZ * 1.015f;
+        x = ring * cosf(lon) * TownLayout::PineappleRadiusXZ * scaleOut;
+        y = TownLayout::PineappleCenterY + sinf(lat) * TownLayout::PineappleRadiusY;
+        z = ring * sinf(lon) * TownLayout::PineappleRadiusXZ * scaleOut;
+    }
+
+    void DrawPineappleShell()
+    {
+        const float minLat = asinf(-TownLayout::PineappleCenterY / TownLayout::PineappleRadiusY);
+        const float maxLat = Pi * 0.5f;
+        const int stacks = 28;
+        const int slices = 56;
+
+        glColor3f(0.98f, 0.55f, 0.10f);
+        for (int stack = 0; stack < stacks; ++stack)
+        {
+            const float lat0 = minLat + (maxLat - minLat) * stack / stacks;
+            const float lat1 = minLat + (maxLat - minLat) * (stack + 1) / stacks;
+
+            glBegin(GL_QUADS);
+            for (int slice = 0; slice < slices; ++slice)
+            {
+                const float lon0 = 2.0f * Pi * slice / slices;
+                const float lon1 = 2.0f * Pi * (slice + 1) / slices;
+
+                float x00, y00, z00, x01, y01, z01;
+                float x10, y10, z10, x11, y11, z11;
+                PineappleShellPoint(lat0, lon0, 1.0f, x00, y00, z00);
+                PineappleShellPoint(lat0, lon1, 1.0f, x01, y01, z01);
+                PineappleShellPoint(lat1, lon0, 1.0f, x10, y10, z10);
+                PineappleShellPoint(lat1, lon1, 1.0f, x11, y11, z11);
+
+                const float mx = (x00 + x01 + x10 + x11) * 0.25f;
+                const float my = (y00 + y01 + y10 + y11) * 0.25f;
+                const float mz = (z00 + z01 + z10 + z11) * 0.25f;
+                if (InPineappleOuterDoorCut(mx, my, mz))
+                    continue;
+
+                const float midLat = (lat0 + lat1) * 0.5f;
+                const float midLon = (lon0 + lon1) * 0.5f;
+                glNormal3f(
+                    cosf(midLat) * cosf(midLon) / TownLayout::PineappleRadiusXZ,
+                    sinf(midLat) / TownLayout::PineappleRadiusY,
+                    cosf(midLat) * sinf(midLon) / TownLayout::PineappleRadiusXZ
+                );
+                glVertex3f(x00, y00, z00);
+                glVertex3f(x10, y10, z10);
+                glVertex3f(x11, y11, z11);
+                glVertex3f(x01, y01, z01);
+            }
+            glEnd();
+        }
+    }
+
+    void DrawPineappleInnerWall()
+    {
+        const float radius = TownLayout::PineappleInnerR;
+        const float height = TownLayout::PineappleWallHeight;
+        const int slices = 48;
+        const int stacks = 14;
+
+        glColor3f(0.98f, 0.91f, 0.66f);
+        for (int stack = 0; stack < stacks; ++stack)
+        {
+            const float y0 = height * stack / stacks;
+            const float y1 = height * (stack + 1) / stacks;
+            glBegin(GL_QUADS);
+            for (int slice = 0; slice < slices; ++slice)
+            {
+                const float a0 = 2.0f * Pi * slice / slices;
+                const float a1 = 2.0f * Pi * (slice + 1) / slices;
+                const float x0 = cosf(a0) * radius;
+                const float z0 = sinf(a0) * radius;
+                const float x1 = cosf(a1) * radius;
+                const float z1 = sinf(a1) * radius;
+
+                if (InPineappleInnerDoorCut((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f))
+                    continue;
+
+                const float midA = (a0 + a1) * 0.5f;
+                glNormal3f(-cosf(midA), 0.0f, -sinf(midA));
+                glVertex3f(x0, y0, z0);
+                glVertex3f(x0, y1, z0);
+                glVertex3f(x1, y1, z1);
+                glVertex3f(x1, y0, z1);
+            }
+            glEnd();
+        }
+    }
+
+    void DrawPineappleCeiling()
+    {
+        const float radius = TownLayout::PineappleInnerR;
+        const float domeHeight = 0.55f;
+        const float baseY = TownLayout::PineappleWallHeight;
+        const int stacks = 10;
+        const int slices = 36;
+
+        glColor3f(0.99f, 0.94f, 0.74f);
+        for (int stack = 0; stack < stacks; ++stack)
+        {
+            const float lat0 = (Pi * 0.5f) * stack / stacks;
+            const float lat1 = (Pi * 0.5f) * (stack + 1) / stacks;
+            const float y0 = baseY + sinf(lat0) * domeHeight;
+            const float y1 = baseY + sinf(lat1) * domeHeight;
+            const float r0 = cosf(lat0) * radius;
+            const float r1 = cosf(lat1) * radius;
+
+            glBegin(GL_QUADS);
+            for (int slice = 0; slice < slices; ++slice)
+            {
+                const float lon0 = 2.0f * Pi * slice / slices;
+                const float lon1 = 2.0f * Pi * (slice + 1) / slices;
+                const float midLat = (lat0 + lat1) * 0.5f;
+                const float midLon = (lon0 + lon1) * 0.5f;
+                glNormal3f(
+                    -cosf(midLat) * cosf(midLon) / radius,
+                    -sinf(midLat) / domeHeight,
+                    -cosf(midLat) * sinf(midLon) / radius
+                );
+                glVertex3f(cosf(lon0) * r0, y0, sinf(lon0) * r0);
+                glVertex3f(cosf(lon1) * r0, y0, sinf(lon1) * r0);
+                glVertex3f(cosf(lon1) * r1, y1, sinf(lon1) * r1);
+                glVertex3f(cosf(lon0) * r1, y1, sinf(lon0) * r1);
+            }
+            glEnd();
+        }
     }
 
     void DrawPineappleDiamonds()
@@ -267,43 +445,55 @@ namespace
         glDisable(GL_LIGHTING);
         glColor3f(0.72f, 0.28f, 0.06f);
         glLineWidth(2.2f);
+
         const int around = 14;
-        const int steps = 16;
+        const int steps = 20;
+        const float minLat = asinf(-TownLayout::PineappleCenterY / TownLayout::PineappleRadiusY);
+        const float maxLat = 1.25f;
+
+        glBegin(GL_LINES);
         for (int family = 0; family < 2; ++family)
         {
             const float dir = family == 0 ? 1.0f : -1.0f;
             for (int i = 0; i < around; ++i)
             {
-                glBegin(GL_LINE_STRIP);
-                for (int step = 0; step <= steps; ++step)
+                for (int step = 0; step < steps; ++step)
                 {
-                    const float t = static_cast<float>(step) / steps;
-                    const float lat = -1.15f + t * 2.30f;
-                    const float lon = i * 2.0f * Pi / around + dir * t * Pi;
-                    float x, y, z;
-                    PineapplePoint(lat, lon, x, y, z);
-                    glVertex3f(x, y, z);
+                    const float t0 = static_cast<float>(step) / steps;
+                    const float t1 = static_cast<float>(step + 1) / steps;
+                    const float lat0 = minLat + t0 * (maxLat - minLat);
+                    const float lat1 = minLat + t1 * (maxLat - minLat);
+                    const float lon0 = i * 2.0f * Pi / around + dir * t0 * Pi;
+                    const float lon1 = i * 2.0f * Pi / around + dir * t1 * Pi;
+
+                    float x0, y0, z0, x1, y1, z1;
+                    PineappleShellPoint(lat0, lon0, 1.015f, x0, y0, z0);
+                    PineappleShellPoint(lat1, lon1, 1.015f, x1, y1, z1);
+
+                    // Keep doorway frame clean from diagonal lines
+                    const bool skip0 = (z0 > 0.5f && fabsf(x0) <= 1.06f && y0 <= 2.18f);
+                    const bool skip1 = (z1 > 0.5f && fabsf(x1) <= 1.06f && y1 <= 2.18f);
+                    if (skip0 || skip1)
+                        continue;
+
+                    glVertex3f(x0, y0, z0);
+                    glVertex3f(x1, y1, z1);
                 }
-                glEnd();
             }
-        }
-        glColor3f(0.62f, 0.22f, 0.05f);
-        glLineWidth(1.4f);
-        glBegin(GL_LINES);
-        for (int i = 0; i < 18; ++i)
-        {
-            const float lat = -0.7f + (i % 6) * 0.28f;
-            const float lon = i * 0.9f;
-            float x, y, z;
-            PineapplePoint(lat, lon, x, y, z);
-            glVertex3f(x, y - 0.06f, z);
-            glVertex3f(x, y + 0.06f, z);
-            glVertex3f(x - 0.05f, y, z);
-            glVertex3f(x + 0.05f, y, z);
         }
         glEnd();
         glLineWidth(1.0f);
         glEnable(GL_LIGHTING);
+    }
+
+    void DrawDoorTunnel()
+    {
+        // Solid metal frame connecting inner wall (z=1.96) to outer shell (z=3.26)
+        DrawBlock(-1.06f, 0.0f, 1.96f, -0.74f, 2.02f, 3.26f, 0.45f, 0.52f, 0.60f);
+        DrawBlock(0.74f, 0.0f, 1.96f, 1.06f, 2.02f, 3.26f, 0.45f, 0.52f, 0.60f);
+        DrawBlock(-1.06f, 1.86f, 1.96f, 1.06f, 2.16f, 3.26f, 0.45f, 0.52f, 0.60f);
+        // Doorway threshold floor plate
+        DrawBlock(-0.74f, 0.0f, 1.96f, 0.74f, 0.04f, 3.30f, 0.72f, 0.56f, 0.34f);
     }
 
     void DrawArchedDoor(float halfWidth, float height, float depth,
@@ -321,7 +511,7 @@ namespace
     void DrawPineappleLeaves()
     {
         glPushMatrix();
-        glTranslatef(0.0f, TownLayout::PineappleRadiusY - 0.35f, 0.0f);
+        glTranslatef(0.0f, TownLayout::PineappleCenterY + TownLayout::PineappleRadiusY - 0.35f, 0.0f);
         for (int ring = 0; ring < 2; ++ring)
         {
             const int count = ring == 0 ? 12 : 8;
@@ -352,15 +542,16 @@ namespace
     {
         DrawBlock(-0.28f, 0.00f, -0.18f, 0.28f, 0.12f, 0.18f, 0.22f, 0.22f, 0.24f);
         DrawBlock(-0.32f, 0.12f, -0.16f, 0.32f, 0.62f, 0.16f, 0.18f, 0.20f, 0.24f);
-        glDisable(GL_LIGHTING);
-        glColor3f(0.35f, 0.78f, 0.95f);
+        SetEmission(0.28f, 0.72f, 0.90f);
+        glColor3f(0.45f, 0.86f, 0.98f);
         glBegin(GL_QUADS);
+        glNormal3f(0.0f, 0.0f, 1.0f);
         glVertex3f(-0.24f, 0.20f, 0.165f);
         glVertex3f(0.24f, 0.20f, 0.165f);
         glVertex3f(0.24f, 0.54f, 0.165f);
         glVertex3f(-0.24f, 0.54f, 0.165f);
         glEnd();
-        glEnable(GL_LIGHTING);
+        ResetEmission();
     }
 
     void DrawSnailShell()
@@ -380,130 +571,127 @@ namespace
 
     void DrawPineappleInterior()
     {
+        // Wooden floor and raised red center rug
         glPushMatrix();
-        glTranslatef(0.0f, 0.02f, 0.0f);
-        DrawDisk(TownLayout::PineappleInnerR - 0.02f, 28, 0.86f, 0.70f, 0.40f);
+        glTranslatef(0.0f, 0.03f, 0.0f);
+        DrawDisk(TownLayout::PineappleInnerR - 0.01f, 36, 0.86f, 0.70f, 0.40f);
+        DrawCylinder(0.76f, 0.025f, 24, 0.82f, 0.28f, 0.20f);
         glPopMatrix();
 
-        glPushMatrix();
-        glTranslatef(0.0f, TownLayout::PineappleRadiusY, 0.0f);
-        DrawEllipsoid(TownLayout::PineappleRadiusXZ * 0.86f,
-            TownLayout::PineappleRadiusY * 0.86f,
-            TownLayout::PineappleRadiusXZ * 0.86f,
-            16, 22, 0.98f, 0.90f, 0.62f, true,
-            TownLayout::PineappleDoorHalf + 0.08f,
-            -TownLayout::PineappleRadiusY + 0.02f,
-            -TownLayout::PineappleRadiusY + 1.95f, true);
-        glPopMatrix();
+        DrawPineappleInnerWall();
+        DrawPineappleCeiling();
 
+        // Living room couch (left wall, facing TV)
         glPushMatrix();
-        glTranslatef(0.0f, 0.015f, -0.15f);
-        DrawDisk(0.58f, 20, 0.82f, 0.28f, 0.20f);
-        glPopMatrix();
-
-        glPushMatrix();
-        glTranslatef(-1.32f, 0.0f, 0.0f);
+        glTranslatef(-1.52f, 0.03f, 0.10f);
         glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
         DrawCouch();
         glPopMatrix();
 
+        // Television (right wall, facing couch)
         glPushMatrix();
-        glTranslatef(1.34f, 0.0f, 0.0f);
+        glTranslatef(1.62f, 0.03f, 0.10f);
         glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
         DrawTelevision();
         glPopMatrix();
 
+        // Coffee table between couch and room center
         glPushMatrix();
-        glTranslatef(-0.80f, 0.0f, -0.55f);
-        DrawBlock(-0.32f, 0.0f, -0.28f, 0.32f, 0.24f, 0.28f, 0.55f, 0.32f, 0.16f);
-        DrawCylinder(0.045f, 0.24f, 8, 0.42f, 0.24f, 0.12f);
+        glTranslatef(-0.60f, 0.03f, 0.10f);
+        DrawBlock(-0.26f, 0.24f, -0.30f, 0.26f, 0.30f, 0.30f, 0.55f, 0.32f, 0.16f);
+        DrawCylinder(0.05f, 0.24f, 8, 0.42f, 0.24f, 0.12f);
         glPopMatrix();
 
-        DrawBlock(-1.40f, 0.0f, -1.72f, 1.40f, 0.62f, -1.32f, 0.90f, 0.90f, 0.84f);
-        DrawBlock(-1.40f, 0.62f, -1.72f, 1.40f, 0.70f, -1.32f, 0.62f, 0.64f, 0.68f);
-        DrawBlock(0.90f, 0.0f, -1.28f, 1.42f, 1.15f, -0.78f, 0.82f, 0.86f, 0.90f);
-        DrawBlock(-1.38f, 0.70f, -1.70f, -0.85f, 0.78f, -1.38f, 0.25f, 0.25f, 0.28f);
-        DrawBlock(0.15f, 0.70f, -1.68f, 0.55f, 0.92f, -1.38f, 0.72f, 0.18f, 0.16f);
+        // Bookshelf (back-left wall)
+        DrawBlock(-1.68f, 0.03f, -1.34f, -1.26f, 1.15f, -0.68f, 0.42f, 0.26f, 0.14f);
+        DrawBlock(-1.26f, 0.76f, -1.24f, -1.22f, 1.02f, -0.98f, 0.82f, 0.22f, 0.18f);
+        DrawBlock(-1.26f, 0.76f, -0.94f, -1.22f, 1.02f, -0.74f, 0.22f, 0.42f, 0.78f);
+        DrawBlock(-1.26f, 0.40f, -1.24f, -1.22f, 0.66f, -0.92f, 0.92f, 0.78f, 0.22f);
 
+        // Kitchen counter, stove, toaster, and fridge (back wall)
+        DrawBlock(-1.22f, 0.03f, -1.78f, 1.22f, 0.65f, -1.34f, 0.92f, 0.92f, 0.86f);
+        DrawBlock(-1.22f, 0.65f, -1.78f, 1.22f, 0.73f, -1.34f, 0.64f, 0.66f, 0.70f);
+        DrawBlock(-1.18f, 0.73f, -1.74f, -0.68f, 0.80f, -1.38f, 0.25f, 0.25f, 0.28f);
+        DrawBlock(0.05f, 0.73f, -1.72f, 0.45f, 0.96f, -1.40f, 0.76f, 0.20f, 0.18f);
+        DrawBlock(0.82f, 0.03f, -1.34f, 1.32f, 1.24f, -0.86f, 0.82f, 0.88f, 0.92f);
+        DrawBlock(0.88f, 0.62f, -0.86f, 0.92f, 0.96f, -0.82f, 0.55f, 0.58f, 0.62f);
+
+        // Gary the snail and food bowl (front-right, clear of doorway)
         glPushMatrix();
-        glTranslatef(1.05f, 0.0f, 0.95f);
+        glTranslatef(1.18f, 0.03f, 1.12f);
         DrawSnailShell();
-        glTranslatef(0.32f, 0.0f, 0.05f);
+        glTranslatef(0.28f, 0.0f, 0.06f);
         DrawCylinder(0.12f, 0.06f, 12, 0.85f, 0.22f, 0.18f);
         glPopMatrix();
 
-        DrawBlock(-1.62f, 0.0f, -0.85f, -1.38f, 1.05f, 0.15f, 0.42f, 0.26f, 0.14f);
-        DrawBlock(-1.58f, 0.72f, -0.78f, -1.40f, 0.98f, -0.55f, 0.82f, 0.22f, 0.18f);
-        DrawBlock(-1.58f, 0.72f, -0.48f, -1.40f, 0.98f, -0.22f, 0.22f, 0.42f, 0.78f);
-        DrawBlock(-1.58f, 0.38f, -0.78f, -1.40f, 0.64f, -0.55f, 0.92f, 0.78f, 0.22f);
+        // Glowing interior portholes matching the exterior windows
+        DrawPorthole(-1.90f, 1.28f, 1.18f, 122.0f, true);
+        DrawPorthole(1.90f, 1.28f, 1.18f, -122.0f, true);
 
+        // Overhead glowing ceiling lamp
         glPushMatrix();
-        glTranslatef(0.0f, 1.72f, -0.10f);
-        DrawCylinder(0.04f, 0.28f, 8, 0.35f, 0.28f, 0.16f);
-        glTranslatef(0.0f, -0.08f, 0.0f);
-        DrawEllipsoid(0.26f, 0.12f, 0.26f, 8, 10, 1.0f, 0.94f, 0.55f);
+        glTranslatef(0.0f, 2.68f, 0.0f);
+        DrawCylinder(0.035f, 0.67f, 8, 0.35f, 0.28f, 0.16f);
+        DrawCylinder(0.26f, 0.05f, 14, 0.88f, 0.72f, 0.22f);
+        glTranslatef(0.0f, -0.06f, 0.0f);
+        SetEmission(1.0f, 0.92f, 0.52f);
+        DrawEllipsoid(0.20f, 0.13f, 0.20f, 8, 12, 1.0f, 0.96f, 0.65f);
+        ResetEmission();
         glPopMatrix();
     }
 
     void DrawPineappleHouse()
     {
         glPushMatrix();
-        glTranslatef(TownLayout::PineappleX,
-            FloorY + TownLayout::PineappleRadiusY, TownLayout::PineappleZ);
+        glTranslatef(TownLayout::PineappleX, FloorY, TownLayout::PineappleZ);
 
-        DrawEllipsoid(TownLayout::PineappleRadiusXZ, TownLayout::PineappleRadiusY,
-            TownLayout::PineappleRadiusXZ, 22, 28, 0.98f, 0.55f, 0.10f, true,
-            TownLayout::PineappleDoorHalf + 0.08f,
-            -TownLayout::PineappleRadiusY + 0.02f,
-            -TownLayout::PineappleRadiusY + 1.95f);
+        DrawPineappleShell();
         DrawPineappleDiamonds();
         DrawPineappleLeaves();
-
-        glPushMatrix();
-        glTranslatef(0.0f, -TownLayout::PineappleRadiusY, 0.0f);
+        DrawDoorTunnel();
         DrawPineappleInterior();
-        glPopMatrix();
 
-        const float doorZ = TownLayout::PineappleRadiusXZ * 0.72f;
+        // Swinging metallic front door hinged at the left edge of the tunnel
         const float pineappleOpen = Doors::Pineapple();
         glPushMatrix();
-        glTranslatef(-0.62f, -TownLayout::PineappleRadiusY, doorZ);
+        glTranslatef(-0.74f, 0.03f, 3.16f);
         glRotatef(-pineappleOpen * 98.0f, 0.0f, 1.0f, 0.0f);
-        glTranslatef(0.62f, 0.0f, 0.0f);
-        DrawArchedDoor(0.62f, 1.72f, 0.10f, 0.55f, 0.62f, 0.70f);
-        glTranslatef(0.0f, 0.85f, 0.12f);
-        DrawShipWheel(0.26f);
+        glTranslatef(0.74f, 0.0f, 0.0f);
+        DrawArchedDoor(0.74f, 2.02f, 0.10f, 0.55f, 0.62f, 0.70f);
+        glTranslatef(0.0f, 0.90f, 0.14f);
+        DrawShipWheel(0.28f);
         for (int i = 0; i < 10; ++i)
         {
             const float angle = 2.0f * Pi * i / 10.0f;
             glPushMatrix();
-            glTranslatef(cosf(angle) * 0.52f, 0.15f + sinf(angle) * 0.55f, 0.02f);
+            glTranslatef(cosf(angle) * 0.58f, 0.14f + sinf(angle) * 0.60f, -0.02f);
             DrawEllipsoid(0.035f, 0.035f, 0.025f, 6, 8, 0.78f, 0.80f, 0.84f);
             glPopMatrix();
         }
         glPopMatrix();
 
-        DrawPorthole(-1.35f, 0.55f, 2.15f, -32.0f);
-        DrawPorthole(1.45f, -1.15f, 2.05f, 34.0f);
+        // Exterior portholes (two matching ground-floor windows + one upper bedroom window)
+        DrawPorthole(-2.66f, 1.28f, 1.66f, -58.0f);
+        DrawPorthole(2.66f, 1.28f, 1.66f, 58.0f);
+        DrawPorthole(-1.64f, 3.25f, 2.63f, -32.0f);
 
+        // Chimney pipe on the upper right slope
         glPushMatrix();
-        glTranslatef(1.85f, 1.15f, -0.35f);
-        glRotatef(18.0f, 0.0f, 0.0f, 1.0f);
-        DrawCylinder(0.13f, 0.55f, 10, 0.42f, 0.55f, 0.72f);
-        glTranslatef(0.0f, 0.55f, 0.0f);
+        glTranslatef(2.85f, 3.45f, -0.35f);
+        glRotatef(-35.0f, 0.0f, 0.0f, 1.0f);
+        DrawCylinder(0.14f, 0.65f, 10, 0.42f, 0.55f, 0.72f);
+        glTranslatef(0.0f, 0.65f, 0.0f);
         glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
-        DrawCylinder(0.13f, 0.38f, 10, 0.42f, 0.55f, 0.72f);
+        DrawCylinder(0.14f, 0.38f, 10, 0.42f, 0.55f, 0.72f);
         glPopMatrix();
 
-        glPopMatrix();
+        // Front yard stepping stones and flowers
+        for (int i = 0; i < 7; ++i)
+            DrawSteppingStone(0.0f, 3.45f + i * 0.40f, 8.0f * ((i % 3) - 1), 1.0f);
+        DrawFlower(-1.65f, 3.35f, 0.55f, 0.35f, 0.85f);
+        DrawFlower(1.65f, 3.30f, 0.95f, 0.82f, 0.22f);
+        DrawFlower(-1.25f, 3.60f, 0.35f, 0.72f, 0.42f);
 
-        glPushMatrix();
-        glTranslatef(TownLayout::PineappleX, FloorY, TownLayout::PineappleZ);
-        for (int i = 0; i < 8; ++i)
-            DrawSteppingStone(0.0f, 2.45f + i * 0.42f, 8.0f * ((i % 3) - 1), 1.0f);
-        DrawFlower(-1.15f, 2.35f, 0.55f, 0.35f, 0.85f);
-        DrawFlower(1.20f, 2.30f, 0.95f, 0.82f, 0.22f);
-        DrawFlower(-0.85f, 2.55f, 0.35f, 0.72f, 0.42f);
         glPopMatrix();
     }
 
@@ -741,8 +929,12 @@ void Neighborhood::Draw(float timeSeconds) const
     SetLighting(0.36f, 18.0f);
 
     const GLfloat pineLight[] = {
-        TownLayout::PineappleX, FloorY + 1.85f, TownLayout::PineappleZ, 1.0f
+         TownLayout::PineappleX, FloorY + 2.55f, TownLayout::PineappleZ, 1.0f
     };
+    const GLfloat pineDiffuse[] = { 1.0f, 0.92f, 0.72f, 1.0f };
+
+    const GLfloat pineAmbient[] = { 0.42f, 0.36f, 0.25f, 1.0f };
+
     const GLfloat squidLight[] = {
         TownLayout::SquidX, FloorY + 2.55f, TownLayout::SquidZ, 1.0f
     };
@@ -751,10 +943,14 @@ void Neighborhood::Draw(float timeSeconds) const
     };
     const GLfloat warmDiffuse[] = { 0.92f, 0.84f, 0.58f, 1.0f };
     const GLfloat warmAmbient[] = { 0.34f, 0.30f, 0.22f, 1.0f };
+   
     glEnable(GL_LIGHT1);
     glLightfv(GL_LIGHT1, GL_POSITION, pineLight);
-    glLightfv(GL_LIGHT1, GL_DIFFUSE, warmDiffuse);
-    glLightfv(GL_LIGHT1, GL_AMBIENT, warmAmbient);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, pineDiffuse);
+    glLightfv(GL_LIGHT1, GL_AMBIENT, pineAmbient);
+    glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, 0.05f);
+    glLightf(GL_LIGHT1, GL_QUADRATIC_ATTENUATION, 0.03f);
+
     glEnable(GL_LIGHT2);
     glLightfv(GL_LIGHT2, GL_POSITION, squidLight);
     glLightfv(GL_LIGHT2, GL_DIFFUSE, warmDiffuse);
