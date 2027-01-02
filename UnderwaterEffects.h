@@ -32,7 +32,7 @@ public:
         float bubbleMovementIntensity = 0.16f;
         float bubbleDepth = 10.0f;
         float bubbleAreaRadius = 10.0f;
-        float waterSurfaceY = 0.75f; // The existing player starts at y=0; adjust to the actual waterline.
+        float waterSurfaceY = 9.75f; // The existing player starts at y=0; adjust to the actual waterline.
         Color bubbleColor{ 0.68f, 0.88f, 1.0f };
         float bubbleOpacity = 0.16f;
 

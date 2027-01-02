@@ -91,6 +91,7 @@ public:
 
         const bool overviewKeyPressed = keys['H'] || keys['Q'];
         if (overviewKeyPressed && !previousOverviewKey)
+        {
             overviewMode = !overviewMode;
             if (!overviewMode)
             {
